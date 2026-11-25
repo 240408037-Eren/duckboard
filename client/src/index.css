@@ -1,0 +1,76 @@
+/* DuckBoard Brandkit & Shared Design Tokens */
+:root {
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-muted: #f4f4f5;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --text: #18181b;
+  --text-muted: #52525b;
+
+  /* Subtle 3 Ducklings accent */
+  --duck-amber: #f59e0b;
+  --duck-amber-soft: #fef3c7;
+  --duck-amber-ink: #92400e;
+
+  /* Discipline tags */
+  --tag-code-bg: #e0f2fe;
+  --tag-code-ink: #0369a1;
+  --tag-art-bg: #fce7f3;
+  --tag-art-ink: #be185d;
+  --tag-audio-bg: #ede9fe;
+  --tag-audio-ink: #6d28d9;
+  --tag-design-bg: #dcfce7;
+  --tag-design-ink: #15803d;
+
+  /* Status & alerts */
+  --danger-bg: #fee2e2;
+  --danger-ink: #b91c1c;
+  --success-bg: #dcfce7;
+  --success-ink: #15803d;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.app-shell {
+  max-width: 960px;
+  margin: 48px auto;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  background: var(--duck-amber-soft);
+  color: var(--duck-amber-ink);
+}

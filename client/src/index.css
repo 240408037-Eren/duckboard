@@ -74,3 +74,131 @@ button {
   background: var(--duck-amber-soft);
   color: var(--duck-amber-ink);
 }
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.navbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.navbar__subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-link {
+  text-decoration: none;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.nav-link:hover {
+  color: var(--text);
+}
+
+.btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.btn--primary {
+  background: var(--duck-amber);
+  border-color: var(--duck-amber);
+  color: #18181b;
+  font-weight: 600;
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+.sidebar {
+  width: 210px;
+  padding: 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sidebar__heading {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.sidebar__link {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.sidebar__link.active {
+  background: var(--duck-amber-soft);
+  color: var(--duck-amber-ink);
+  font-weight: 600;
+}
+
+.sidebar__code {
+  margin: 8px 10px 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.status-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  margin: 12px 0;
+}
+
+.status-banner--error {
+  background: var(--danger-bg);
+  border-color: #fecaca;
+  color: var(--danger-ink);
+}
+
+.status-banner--success {
+  background: var(--success-bg);
+  border-color: #bbf7d0;
+  color: var(--success-ink);
+}
+
+.status-banner__message {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.status-banner__details {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  font-size: 0.85rem;
+}

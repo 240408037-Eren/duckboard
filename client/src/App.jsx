@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import IssueDetailPage from './pages/IssueDetailPage.jsx';
 
 function HomePlaceholder() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePlaceholder />} />
+        <Route path="/rooms/:id/issues/:issueId" element={<IssueDetailPage />} />
       </Routes>
     </BrowserRouter>
   );

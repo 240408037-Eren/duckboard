@@ -34,7 +34,7 @@ router.post('/join/:code', requireAuth, async (req, res) => {
   const room = await Room.findOneAndUpdate(
     { joinCode: code },
     { $addToSet: { members: req.user.id } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!room) {

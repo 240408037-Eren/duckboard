@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { connectDB } from './config/db.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import roomsRouter from './routes/rooms.js';
 import issuesRouter from './routes/issues.js';
 import roomActionsRouter from './routes/roomActions.js';
 
@@ -19,6 +20,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'duckboard-api' });
 });
 
+app.use('/api/rooms', roomsRouter);
 app.use('/api/issues', issuesRouter);
 app.use('/api/rooms', roomActionsRouter);
 

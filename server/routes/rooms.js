@@ -3,30 +3,9 @@ import crypto from 'node:crypto';
 import Room from '../models/Room.js';
 import Issue from '../models/Issue.js';
 import { handleDbError } from '../middleware/errorHandler.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
-
-// Temporary local auth guard until ../middleware/auth.js lands on main.
-// Expects req.user = { id, name, email, avatar } from upstream auth middleware,
-// or falls back to x-user-id header during isolated local testing.
-function requireAuth(req, res, next) {
-  if (req.user?.id) {
-    return next();
-  }
-
-  const headerUserId = req.headers['x-user-id'];
-  if (typeof headerUserId === 'string' && headerUserId.trim()) {
-    req.user = {
-      id: headerUserId.trim(),
-      name: 'Local Duck',
-      email: 'local@duckboard.dev',
-      avatar: 'shades',
-    };
-    return next();
-  }
-
-  return res.status(401).json({ error: 'Authentication required' });
-}
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

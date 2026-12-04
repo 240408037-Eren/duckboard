@@ -30,7 +30,7 @@ export default function IssueCard({ issue, onMove, onToggleBlocked }) {
       </div>
 
       <h3 className="issue-card__title">
-        <Link to={`/issues/${issue.id}`}>{issue.title}</Link>
+        <Link to={`/rooms/${issue.roomId}/issues/${issue.id}`}>{issue.title}</Link>
       </h3>
 
       <div className="issue-card__footer">

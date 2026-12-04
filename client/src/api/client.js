@@ -1,11 +1,13 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const TOKEN_KEY = 'duckboard_token';
 
 export async function apiRequest(path, { method = 'GET', body, token, signal } = {}) {
   const headers = {};
   const init = { method, headers, signal };
+  const authToken = token ?? localStorage.getItem(TOKEN_KEY);
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
   }
 
   if (body !== undefined) {

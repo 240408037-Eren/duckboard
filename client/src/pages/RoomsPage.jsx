@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
-import Navbar from '../components/Navbar.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 
@@ -80,7 +79,6 @@ export default function RoomsPage() {
 
   return (
     <div className="workspace-layout">
-      <Navbar />
       <div className="workspace-body">
         <Sidebar />
         <main className="workspace-main">

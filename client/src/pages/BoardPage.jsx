@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useBoardStore } from '../store/useBoardStore.js';
-import Navbar from '../components/Navbar.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 import FilterBar from '../components/FilterBar.jsx';
 import BoardColumn from '../components/BoardColumn.jsx';
+import PinnedLinksBar from '../components/PinnedLinksBar.jsx';
 
 const COLUMNS = ['To Do', 'In Progress', 'Review', 'Done'];
 
@@ -170,7 +170,6 @@ export default function BoardPage() {
 
   return (
     <div className="workspace-layout">
-      <Navbar />
       <div className="workspace-body">
         <Sidebar roomId={id} joinCode={room?.joinCode || ''} />
         <main className="workspace-main">
@@ -206,6 +205,12 @@ export default function BoardPage() {
               </div>
             )}
           </header>
+
+          <PinnedLinksBar
+            roomId={id}
+            links={room?.links || []}
+            onLinksChange={(links) => setRoom((prev) => (prev ? { ...prev, links } : prev))}
+          />
 
           <FilterBar />
           <StatusBanner type="error" message={error} details={errorDetails} />

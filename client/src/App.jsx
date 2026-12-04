@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import RoomsPage from './pages/RoomsPage.jsx';
 import BoardPage from './pages/BoardPage.jsx';
+import IssueDetailPage from './pages/IssueDetailPage.jsx';
 
 function HomePlaceholder() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/" element={<HomePlaceholder />} />
         <Route path="/rooms" element={<RoomsPage />} />
         <Route path="/rooms/:id" element={<BoardPage />} />
+        <Route path="/rooms/:id/issues/:issueId" element={<IssueDetailPage />} />
       </Routes>
     </BrowserRouter>
   );

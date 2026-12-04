@@ -4,6 +4,8 @@ import cors from 'cors';
 import { connectDB } from './config/db.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import roomsRouter from './routes/rooms.js';
+import issuesRouter from './routes/issues.js';
+import roomActionsRouter from './routes/roomActions.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -19,6 +21,8 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/rooms', roomsRouter);
+app.use('/api/issues', issuesRouter);
+app.use('/api/rooms', roomActionsRouter);
 
 // 404 fallback for unmatched /api routes and centralized JSON error handler
 app.use('/api', notFoundHandler);

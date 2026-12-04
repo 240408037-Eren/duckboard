@@ -4,7 +4,8 @@ import Comment from '../models/Comment.js';
 import Issue from '../models/Issue.js';
 import Room from '../models/Room.js';
 import { handleDbError } from '../middleware/errorHandler.js';
-import { isRoomMember, requireAuth } from './issues.js';
+import { requireAuth } from '../middleware/auth.js';
+import { isRoomMember } from './issues.js';
 
 const router = express.Router();
 const MAX_PINNED_LINKS = 8;

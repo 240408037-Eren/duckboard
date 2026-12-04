@@ -3,6 +3,8 @@ import { toJSONTransform } from './toJSON.js';
 
 export const DUCK_AVATARS = ['shades', 'cap', 'beanie', 'coffee'];
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -18,10 +20,12 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+      match: [EMAIL_PATTERN, 'Please enter a valid email address'],
     },
     passwordHash: {
       type: String,
       required: [true, 'Password hash is required'],
+      select: false,
     },
     avatar: {
       type: String,

@@ -3,40 +3,9 @@ import Comment from '../models/Comment.js';
 import Issue from '../models/Issue.js';
 import Room from '../models/Room.js';
 import { handleDbError } from '../middleware/errorHandler.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
-
-// Temporary local guard until Package A's server/middleware/auth.js lands on main.
-export function requireAuth(req, res, next) {
-  if (req.user?.id) {
-    return next();
-  }
-
-  const authHeader = req.headers.authorization || '';
-  if (authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    const parts = token.split('.');
-    if (parts.length === 3) {
-      try {
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-        const id = payload.id || payload.sub || payload.userId;
-        if (id) {
-          req.user = {
-            id: String(id),
-            name: payload.name || '',
-            email: payload.email || '',
-            avatar: payload.avatar || 'shades',
-          };
-          return next();
-        }
-      } catch {
-        return res.status(401).json({ error: 'Invalid authentication token' });
-      }
-    }
-  }
-
-  return res.status(401).json({ error: 'Authentication required' });
-}
 
 export function isRoomMember(room, userId) {
   return Array.isArray(room?.members) && room.members.some((m) => String(m._id || m) === String(userId));

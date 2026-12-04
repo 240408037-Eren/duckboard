@@ -5,16 +5,24 @@ export const DUCK_AVATAR_OPTIONS = [
   { id: 'coffee', label: 'Coffee Duck' },
 ];
 
-export default function DuckAvatar({ variant = 'shades', size = 40, label = 'Duck avatar' }) {
-  const safeVariant = DUCK_AVATAR_OPTIONS.some((opt) => opt.id === variant) ? variant : 'shades';
+export default function DuckAvatar({
+  variant,
+  avatar,
+  name = '',
+  size = 40,
+  label = 'Duck avatar',
+}) {
+  const chosen = variant || avatar || 'shades';
+  const safeVariant = DUCK_AVATAR_OPTIONS.some((opt) => opt.id === chosen) ? chosen : 'shades';
+  const ariaLabel = name ? `${name} (${safeVariant})` : label;
 
-  return (
+  const svg = (
     <svg
-      width={size}
-      height={size}
+      width={name ? Math.min(size, 24) : size}
+      height={name ? Math.min(size, 24) : size}
       viewBox="0 0 64 64"
       role="img"
-      aria-label={label}
+      aria-label={ariaLabel}
       className="duck-avatar"
     >
       <circle cx="32" cy="32" r="30" fill="#fef3c7" stroke="#f59e0b" strokeWidth="2" />
@@ -57,6 +65,15 @@ export default function DuckAvatar({ variant = 'shades', size = 40, label = 'Duc
         </g>
       )}
     </svg>
+  );
+
+  if (!name) return svg;
+
+  return (
+    <span className="duck-avatar__inline" title={ariaLabel}>
+      {svg}
+      <span className="duck-avatar__name">{name}</span>
+    </span>
   );
 }
 

@@ -6,15 +6,9 @@ import LandingPage from './pages/LandingPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import JoinRoomPage from './pages/JoinRoomPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
-
-function RoutePlaceholder({ title }) {
-  return (
-    <main className="app-shell">
-      <h1>{title}</h1>
-      <p>This workspace route will be wired by its package branch.</p>
-    </main>
-  );
-}
+import RoomsPage from './pages/RoomsPage.jsx';
+import BoardPage from './pages/BoardPage.jsx';
+import IssueDetailPage from './pages/IssueDetailPage.jsx';
 
 function AppLayout() {
   const { user, logout } = useAuth();
@@ -31,7 +25,7 @@ function AppLayout() {
           path="/rooms"
           element={
             <ProtectedRoute>
-              <RoutePlaceholder title="Jam Rooms" />
+              <RoomsPage />
             </ProtectedRoute>
           }
         />
@@ -39,7 +33,7 @@ function AppLayout() {
           path="/rooms/:id"
           element={
             <ProtectedRoute>
-              <RoutePlaceholder title="Room Kanban Board" />
+              <BoardPage />
             </ProtectedRoute>
           }
         />
@@ -47,7 +41,15 @@ function AppLayout() {
           path="/rooms/:id/issues/:issueId"
           element={
             <ProtectedRoute>
-              <RoutePlaceholder title="Issue Detail" />
+              <IssueDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/issues/:issueId"
+          element={
+            <ProtectedRoute>
+              <IssueDetailPage />
             </ProtectedRoute>
           }
         />

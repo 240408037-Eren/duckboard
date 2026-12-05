@@ -46,7 +46,9 @@ router.post('/join/:code', requireAuth, async (req, res) => {
 
 // GET /api/issues/assigned (assigned issues for signed-in user's /profile)
 export async function getAssignedIssues(req, res) {
-  const issues = await Issue.find({ assigneeId: req.user.id }).sort({ updatedAt: -1 });
+  const issues = await Issue.find({ assigneeId: req.user.id })
+    .populate('roomId', 'title joinCode')
+    .sort({ updatedAt: -1 });
   return res.json(issues);
 }
 

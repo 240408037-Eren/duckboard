@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
-import Navbar from '../components/Navbar.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
+import DuckAvatar from '../components/DuckAvatar.jsx';
 
 const ISSUE_STATUSES = ['To Do', 'In Progress', 'Review', 'Done'];
 const ISSUE_TAGS = ['Code', 'Art', 'Audio', 'Design'];
@@ -165,9 +165,8 @@ export default function IssueDetailPage() {
 
   return (
     <div className="page-layout">
-      <Navbar />
       <div className="workspace-body">
-        <Sidebar roomId={roomId} />
+        <Sidebar roomId={roomId} joinCode={room?.joinCode || ''} />
         <main className="issue-detail">
           <div className="issue-detail__topbar">
             <Link to={`/rooms/${roomId}`} className="nav-link">
@@ -299,10 +298,11 @@ export default function IssueDetailPage() {
                     {comments.map((comment) => (
                       <li key={comment.id} className="comment-card">
                         <div className="comment-card__meta">
-                          <span className="comment-card__author">
-                            {comment.authorId?.name || 'Duck Member'}
-                          </span>
-                          <span className="badge">{comment.authorId?.avatar || 'shades'}</span>
+                          <DuckAvatar
+                            avatar={comment.authorId?.avatar || 'shades'}
+                            name={comment.authorId?.name || 'Duck Member'}
+                            size={24}
+                          />
                           <time className="comment-card__time" dateTime={comment.createdAt}>
                             {new Date(comment.createdAt).toLocaleString()}
                           </time>

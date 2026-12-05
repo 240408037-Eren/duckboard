@@ -5,7 +5,7 @@ export default function Sidebar({ roomId = null, joinCode = '' }) {
     <aside className="sidebar" aria-label="Workspace navigation">
       <div className="sidebar__section">
         <p className="sidebar__heading">Workspace</p>
-        <NavLink to="/rooms" className="sidebar__link">Rooms</NavLink>
+        <NavLink to="/rooms" end className="sidebar__link">Rooms</NavLink>
         <NavLink to="/profile" className="sidebar__link">Duck Profile</NavLink>
       </div>
 

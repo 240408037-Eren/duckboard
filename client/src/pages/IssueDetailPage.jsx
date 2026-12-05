@@ -123,7 +123,7 @@ export default function IssueDetailPage() {
         method: 'DELETE',
         token,
       });
-      navigate(`/rooms/${roomId}`);
+      navigate(activeRoomId ? `/rooms/${activeRoomId}` : '/rooms', { replace: true });
     } catch (err) {
       setError(err.message || 'Failed to delete issue.');
       setErrorDetails(err.details || []);
@@ -162,14 +162,15 @@ export default function IssueDetailPage() {
   }
 
   const members = room?.members || [];
+  const activeRoomId = roomId || room?.id || issue?.roomId || '';
 
   return (
     <div className="page-layout">
       <div className="workspace-body">
-        <Sidebar roomId={roomId} joinCode={room?.joinCode || ''} />
+        <Sidebar roomId={activeRoomId} joinCode={room?.joinCode || ''} />
         <main className="issue-detail">
           <div className="issue-detail__topbar">
-            <Link to={`/rooms/${roomId}`} className="nav-link">
+            <Link to={activeRoomId ? `/rooms/${activeRoomId}` : '/rooms'} className="nav-link">
               &larr; Back to {room?.title || 'Room Board'}
             </Link>
             {issue && (

@@ -79,6 +79,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 12px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -1034,6 +1036,47 @@ button {
 
   .board-grid {
     grid-template-columns: 1fr;
+  }
+
+  .board-column {
+    min-height: 150px;
+  }
+}
+
+.room-settings {
+  margin-bottom: 16px;
+}
+
+.room-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.room-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .navbar {
+    padding: 10px 14px;
+  }
+
+  .navbar__subtitle {
+    display: none;
+  }
+
+  .app-shell {
+    margin: 16px 12px;
+    padding: 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .avatar-picker {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 .duck-avatar__inline { display: inline-flex; align-items: center; gap: 6px; }

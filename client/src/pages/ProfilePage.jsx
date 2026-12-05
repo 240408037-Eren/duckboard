@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import DuckAvatar, { DUCK_AVATAR_OPTIONS } from '../components/DuckAvatar.jsx';
+import Sidebar from '../components/Sidebar.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 
 export default function ProfilePage() {
@@ -49,67 +50,72 @@ export default function ProfilePage() {
   };
 
   return (
-    <main className="app-shell">
-      <div className="profile-header">
-        <DuckAvatar variant={avatar} size={64} label={user?.name || 'Duck avatar'} />
-        <div>
-          <h1>Duck Profile</h1>
-          <p className="navbar__subtitle">{user?.email}</p>
-        </div>
-      </div>
-
-      {status && <StatusBanner type={status.type} message={status.message} details={status.details} />}
-
-      <form onSubmit={handleSave} className="stack-form">
-        <label className="field">
-          <span>Display Name</span>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-
-        <div className="field">
-          <span>Duck Sticker</span>
-          <div className="avatar-picker">
-            {DUCK_AVATAR_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`avatar-option ${avatar === opt.id ? 'avatar-option--selected' : ''}`}
-                onClick={() => setAvatar(opt.id)}
-              >
-                <DuckAvatar variant={opt.id} size={42} label={opt.label} />
-                <span>{opt.label}</span>
-              </button>
-            ))}
+    <div className="workspace-layout">
+      <div className="workspace-body">
+        <Sidebar />
+        <main className="workspace-main">
+          <div className="profile-header">
+            <DuckAvatar variant={avatar} size={64} label={user?.name || 'Duck avatar'} />
+            <div>
+              <h1>Duck Profile</h1>
+              <p className="navbar__subtitle">{user?.email}</p>
+            </div>
           </div>
-        </div>
 
-        <button type="submit" className="btn btn--primary" disabled={saving}>
-          {saving ? 'Saving...' : 'Save Profile'}
-        </button>
-      </form>
+          {status && <StatusBanner type={status.type} message={status.message} details={status.details} />}
 
-      <section className="profile-issues">
-        <h2>My Assigned Issues</h2>
-        {loadingIssues ? (
-          <StatusBanner type="info" message="Loading assigned issues..." />
-        ) : assigned.length === 0 ? (
-          <StatusBanner type="info" message="No issues assigned to you yet." />
-        ) : (
-          <ul className="assigned-list">
-            {assigned.map((issue) => (
-              <li key={issue.id} className="assigned-item">
-                <Link to={`/rooms/${issue.roomId}/issues/${issue.id}`}>{issue.title}</Link>
-                <span className="badge">{issue.status}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+          <form onSubmit={handleSave} className="stack-form">
+            <label className="field">
+              <span>Display Name</span>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+
+            <div className="field">
+              <span>Duck Sticker</span>
+              <div className="avatar-picker">
+                {DUCK_AVATAR_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`avatar-option ${avatar === opt.id ? 'avatar-option--selected' : ''}`}
+                    onClick={() => setAvatar(opt.id)}
+                  >
+                    <DuckAvatar variant={opt.id} size={42} label={opt.label} />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button type="submit" className="btn btn--primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Profile'}
+            </button>
+          </form>
+
+          <section className="profile-issues">
+            <h2>My Assigned Issues</h2>
+            {loadingIssues ? (
+              <StatusBanner type="info" message="Loading assigned issues..." />
+            ) : assigned.length === 0 ? (
+              <StatusBanner type="info" message="No issues assigned to you yet." />
+            ) : (
+              <ul className="assigned-list">
+                {assigned.map((issue) => (
+                  <li key={issue.id} className="assigned-item">
+                    <Link to={`/rooms/${issue.roomId}/issues/${issue.id}`}>{issue.title}</Link>
+                    <span className="badge">{issue.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </main>
+      </div>
+    </div>
   );
 }

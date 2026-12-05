@@ -130,7 +130,7 @@ export default function PinnedLinksBar({
         </ul>
       )}
 
-      <form className="pinned-links__form" onSubmit={handleAddLink}>
+      <form className="pinned-links__form" onSubmit={handleAddLink} noValidate>
         <input
           type="text"
           className="input"

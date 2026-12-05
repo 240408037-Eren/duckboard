@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import DuckAvatar, { DUCK_AVATAR_OPTIONS } from '../components/DuckAvatar.jsx';
@@ -9,7 +9,7 @@ export default function AuthPage({ mode = 'login' }) {
   const isRegister = mode === 'register';
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setSession } = useAuth();
+  const { user, setSession } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,6 +19,10 @@ export default function AuthPage({ mode = 'login' }) {
   const [error, setError] = useState(null);
 
   const redirectTo = searchParams.get('redirect') || '/rooms';
+
+  if (user) {
+    return <Navigate to={redirectTo} replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();

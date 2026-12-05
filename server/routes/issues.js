@@ -11,7 +11,17 @@ export function isRoomMember(room, userId) {
   return Array.isArray(room?.members) && room.members.some((m) => String(m._id || m) === String(userId));
 }
 
-const EDITABLE_ISSUE_FIELDS = ['title', 'description', 'status', 'tag', 'blocked', 'assigneeId'];
+const EDITABLE_ISSUE_FIELDS = [
+  'title',
+  'description',
+  'status',
+  'tag',
+  'priority',
+  'blocked',
+  'blockerNote',
+  'checklist',
+  'assigneeId',
+];
 
 async function findIssueAndRoom(issueId, { populateRoomMembers = false } = {}) {
   const issue = await Issue.findById(issueId);
@@ -60,6 +70,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       room: {
         id: room.id,
         title: room.title,
+        joinCode: room.joinCode,
+        tags: room.tags || [],
         ownerId: String(room.ownerId),
         members: room.members,
       },
@@ -104,6 +116,9 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
 
     if (issue.status === 'Done') {
       issue.blocked = false;
+      issue.blockerNote = '';
+    } else if (!issue.blocked) {
+      issue.blockerNote = '';
     }
 
     await issue.save();
@@ -112,7 +127,11 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       { path: 'createdBy', select: 'name email avatar' },
     ]);
 
-    return res.json({ issue });
+    const commentCount = await Comment.countDocuments({ issueId: issue._id });
+    const json = issue.toJSON();
+    json.commentCount = commentCount;
+
+    return res.json({ issue: json });
   } catch (err) {
     if (handleDbError(err, res)) return;
     return next(err);
@@ -164,6 +183,65 @@ router.post('/:id/comments', requireAuth, async (req, res, next) => {
     await comment.populate('authorId', 'name email avatar');
 
     return res.status(201).json({ comment });
+  } catch (err) {
+    if (handleDbError(err, res)) return;
+    return next(err);
+  }
+});
+
+// PATCH /api/issues/:id/comments/:commentId - author edits comment text
+router.patch('/:id/comments/:commentId', requireAuth, async (req, res, next) => {
+  try {
+    const { issue, room, errorStatus, errorMessage } = await findIssueAndRoom(req.params.id);
+    if (errorStatus) {
+      return res.status(errorStatus).json({ error: errorMessage });
+    }
+    if (!isRoomMember(room, req.user.id)) {
+      return res.status(403).json({ error: 'You are not a member of this room' });
+    }
+
+    const comment = await Comment.findOne({ _id: req.params.commentId, issueId: issue._id });
+    if (!comment) {
+      return res.status(404).json({ error: 'Comment not found' });
+    }
+    if (String(comment.authorId) !== String(req.user.id)) {
+      return res.status(403).json({ error: 'Only the comment author can edit this comment' });
+    }
+
+    comment.text = req.body?.text;
+    await comment.save();
+    await comment.populate('authorId', 'name email avatar');
+    return res.json({ comment });
+  } catch (err) {
+    if (handleDbError(err, res)) return;
+    return next(err);
+  }
+});
+
+// DELETE /api/issues/:id/comments/:commentId - author or room owner deletes comment
+router.delete('/:id/comments/:commentId', requireAuth, async (req, res, next) => {
+  try {
+    const { issue, room, errorStatus, errorMessage } = await findIssueAndRoom(req.params.id);
+    if (errorStatus) {
+      return res.status(errorStatus).json({ error: errorMessage });
+    }
+    if (!isRoomMember(room, req.user.id)) {
+      return res.status(403).json({ error: 'You are not a member of this room' });
+    }
+
+    const comment = await Comment.findOne({ _id: req.params.commentId, issueId: issue._id });
+    if (!comment) {
+      return res.status(404).json({ error: 'Comment not found' });
+    }
+
+    const isAuthor = String(comment.authorId) === String(req.user.id);
+    const isOwner = String(room.ownerId) === String(req.user.id);
+    if (!isAuthor && !isOwner) {
+      return res.status(403).json({ error: 'Only the author or room owner can delete this comment' });
+    }
+
+    await comment.deleteOne();
+    return res.status(204).send();
   } catch (err) {
     if (handleDbError(err, res)) return;
     return next(err);

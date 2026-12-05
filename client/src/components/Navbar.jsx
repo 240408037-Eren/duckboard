@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import DuckAvatar from './DuckAvatar.jsx';
 
 export default function Navbar({ user = null, onLogout }) {
   return (
@@ -12,7 +13,10 @@ export default function Navbar({ user = null, onLogout }) {
         {user ? (
           <>
             <Link to="/rooms" className="nav-link">Rooms</Link>
-            <Link to="/profile" className="nav-link">{user.name}</Link>
+            <Link to="/profile" className="nav-link navbar__user-link">
+              <DuckAvatar avatar={user.avatar} size={24} label={user.name} />
+              <span>{user.name}</span>
+            </Link>
             {onLogout && (
               <button type="button" className="btn btn--ghost" onClick={onLogout}>
                 Log out

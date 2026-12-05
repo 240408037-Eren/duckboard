@@ -2,7 +2,27 @@ import mongoose from 'mongoose';
 import { toJSONTransform } from './toJSON.js';
 
 export const ISSUE_STATUSES = ['To Do', 'In Progress', 'Review', 'Done'];
-export const ISSUE_TAGS = ['Code', 'Art', 'Audio', 'Design'];
+export const ISSUE_TAGS = ['Code', 'Art', 'Audio', 'Design', 'QA'];
+export const ISSUE_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+
+const checklistItemSchema = new mongoose.Schema(
+  {
+    text: {
+      type: String,
+      required: [true, 'Checklist item text is required'],
+      trim: true,
+      minLength: [1, 'Checklist item cannot be empty'],
+      maxLength: [120, 'Checklist item must be at most 120 characters'],
+    },
+    done: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    toJSON: { transform: toJSONTransform },
+  }
+);
 
 const issueSchema = new mongoose.Schema(
   {
@@ -34,15 +54,36 @@ const issueSchema = new mongoose.Schema(
     },
     tag: {
       type: String,
-      enum: {
-        values: ISSUE_TAGS,
-        message: `Tag must be one of: ${ISSUE_TAGS.join(', ')}`,
-      },
+      trim: true,
+      minLength: [1, 'Tag must be at least 1 character'],
+      maxLength: [24, 'Tag must be at most 24 characters'],
       default: 'Code',
+    },
+    priority: {
+      type: String,
+      enum: {
+        values: ISSUE_PRIORITIES,
+        message: `Priority must be one of: ${ISSUE_PRIORITIES.join(', ')}`,
+      },
+      default: 'Medium',
     },
     blocked: {
       type: Boolean,
       default: false,
+    },
+    blockerNote: {
+      type: String,
+      default: '',
+      trim: true,
+      maxLength: [140, 'Blocker note must be at most 140 characters'],
+    },
+    checklist: {
+      type: [checklistItemSchema],
+      default: [],
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.length <= 10,
+        message: 'An issue can have at most 10 checklist items',
+      },
     },
     assigneeId: {
       type: mongoose.Schema.Types.ObjectId,

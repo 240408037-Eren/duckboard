@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Link, Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
@@ -59,6 +59,16 @@ function AppLayout() {
             <ProtectedRoute>
               <ProfilePage />
             </ProtectedRoute>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <main className="app-shell">
+              <h1>Page not found</h1>
+              <p className="navbar__subtitle">The page you requested does not exist.</p>
+              <Link to="/" className="btn btn--primary">Back to DuckBoard</Link>
+            </main>
           }
         />
       </Routes>

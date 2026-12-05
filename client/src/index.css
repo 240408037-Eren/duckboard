@@ -1080,3 +1080,262 @@ button {
   }
 }
 .duck-avatar__inline { display: inline-flex; align-items: center; gap: 6px; }
+
+.navbar__user-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible,
+.sidebar__link:focus-visible {
+  outline: 2px solid var(--duck-amber);
+  outline-offset: 2px;
+}
+
+.progress-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.member-roster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.member-roster__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.member-roster__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+
+.member-chip.is-active {
+  border-color: var(--duck-amber);
+  background: var(--duck-amber-soft);
+}
+
+.member-chip__owner {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--duck-amber-ink);
+}
+
+.filter-bar__add-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-bar__tag-input {
+  width: 110px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+}
+
+.empty-filter-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.empty-filter-state p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.board-column--drag-over {
+  border-color: var(--duck-amber);
+  background: #fffbeb;
+}
+
+.issue-card--priority-critical {
+  border-left: 4px solid var(--danger-ink);
+}
+
+.issue-card--priority-high {
+  border-left: 4px solid var(--duck-amber);
+}
+
+.issue-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.priority-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.priority-pill--critical {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.priority-pill--high {
+  background: var(--duck-amber-soft);
+  color: var(--duck-amber-ink);
+}
+
+.issue-card__blocker-note {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.issue-card__meta-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.issue-card__unassigned-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-claim {
+  padding: 2px 7px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border: 1px solid var(--duck-amber);
+  border-radius: var(--radius-sm);
+  background: var(--duck-amber-soft);
+  color: var(--duck-amber-ink);
+}
+
+.issue-detail__meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.checklist-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 14px;
+  background: var(--bg);
+}
+
+.checklist-box__list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checklist-box__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.checklist-box__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.checklist-box__label .is-checked {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.checklist-box__add {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.comment-card__controls {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.comment-card__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-card__edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.room-card__chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.assigned-item__room {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.assigned-item__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.badge--danger {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}

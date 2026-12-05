@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { toJSONTransform } from './toJSON.js';
 
+export const DEFAULT_ROOM_TAGS = ['Code', 'Art', 'Audio', 'Design', 'QA'];
+
 function isValidHttpUrl(value) {
   try {
     const parsed = new URL(value);
@@ -53,6 +55,21 @@ const roomSchema = new mongoose.Schema(
     deadline: {
       type: Date,
       default: null,
+    },
+    tags: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          minLength: [1, 'Tag must be at least 1 character'],
+          maxLength: [24, 'Tag must be at most 24 characters'],
+        },
+      ],
+      default: () => [...DEFAULT_ROOM_TAGS],
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.length <= 12,
+        message: 'A room can have at most 12 tags',
+      },
     },
     links: {
       type: [pinnedLinkSchema],

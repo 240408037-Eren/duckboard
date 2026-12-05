@@ -1,23 +1,46 @@
+import { useState } from 'react';
 import QuickAddForm from './QuickAddForm.jsx';
 import IssueCard from './IssueCard.jsx';
-
-function DoneDuckBadge({ count }) {
-  return (
-    <span className="done-duck-badge" title={`${count} done`}>
-      🦆 {count}
-    </span>
-  );
-}
+import { DoneDuckBadge } from './DuckAvatar.jsx';
 
 export default function BoardColumn({
   status,
   issues,
+  tags,
   onQuickAdd,
   onMoveIssue,
   onToggleBlocked,
+  onClaimIssue,
 }) {
+  const [dragOver, setDragOver] = useState(false);
+
+  function handleDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!dragOver) setDragOver(true);
+  }
+
+  function handleDragLeave() {
+    setDragOver(false);
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    setDragOver(false);
+    const issueId = e.dataTransfer.getData('text/plain');
+    if (issueId) {
+      onMoveIssue({ id: issueId }, status);
+    }
+  }
+
   return (
-    <section className="board-column" aria-label={status}>
+    <section
+      className={`board-column ${dragOver ? 'board-column--drag-over' : ''}`}
+      aria-label={status}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <header className="board-column__header">
         <h2 className="board-column__title">{status}</h2>
         {status === 'Done' ? (
@@ -27,7 +50,7 @@ export default function BoardColumn({
         )}
       </header>
 
-      {status === 'To Do' && <QuickAddForm onAdd={onQuickAdd} />}
+      {status === 'To Do' && <QuickAddForm tags={tags} onAdd={onQuickAdd} />}
 
       <div className="board-column__list">
         {issues.length === 0 ? (
@@ -39,6 +62,7 @@ export default function BoardColumn({
               issue={issue}
               onMove={onMoveIssue}
               onToggleBlocked={onToggleBlocked}
+              onClaim={onClaimIssue}
             />
           ))
         )}

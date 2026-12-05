@@ -34,6 +34,16 @@ export function AuthProvider({ children }) {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      dispatch({ type: 'AUTH_LOGOUT' });
+    };
+
+    window.addEventListener('duckboard:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('duckboard:unauthorized', handleUnauthorized);
+  }, []);
+
+  useEffect(() => {
     if (!state.token) {
       dispatch({ type: 'AUTH_STOP_LOADING' });
       return;
@@ -46,8 +56,12 @@ export function AuthProvider({ children }) {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        localStorage.removeItem(TOKEN_KEY);
-        dispatch({ type: 'AUTH_LOGOUT' });
+        if (err.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          dispatch({ type: 'AUTH_LOGOUT' });
+        } else {
+          dispatch({ type: 'AUTH_STOP_LOADING' });
+        }
       });
 
     return () => controller.abort();

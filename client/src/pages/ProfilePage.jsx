@@ -14,9 +14,11 @@ export default function ProfilePage() {
   const [status, setStatus] = useState(null);
   const [assigned, setAssigned] = useState([]);
   const [loadingIssues, setLoadingIssues] = useState(true);
+  const [issuesError, setIssuesError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
+    setIssuesError('');
     apiRequest('/api/issues/assigned', { token, signal: controller.signal })
       .then((items) => {
         setAssigned(Array.isArray(items) ? items : []);
@@ -24,6 +26,7 @@ export default function ProfilePage() {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
+        setIssuesError(err.message || 'Failed to load assigned issues.');
         setLoadingIssues(false);
       });
 
@@ -99,18 +102,37 @@ export default function ProfilePage() {
 
           <section className="profile-issues">
             <h2>My Assigned Issues</h2>
+            {issuesError && <StatusBanner type="error" message={issuesError} />}
             {loadingIssues ? (
               <StatusBanner type="info" message="Loading assigned issues..." />
-            ) : assigned.length === 0 ? (
+            ) : !issuesError && assigned.length === 0 ? (
               <StatusBanner type="info" message="No issues assigned to you yet." />
             ) : (
               <ul className="assigned-list">
-                {assigned.map((issue) => (
-                  <li key={issue.id} className="assigned-item">
-                    <Link to={`/rooms/${issue.roomId}/issues/${issue.id}`}>{issue.title}</Link>
-                    <span className="badge">{issue.status}</span>
-                  </li>
-                ))}
+                {assigned.map((issue) => {
+                  const targetRoomId = issue.roomId?.id || issue.roomId;
+                  const roomTitle = issue.roomId?.title;
+                  return (
+                    <li key={issue.id} className="assigned-item">
+                      <div>
+                        <Link to={`/rooms/${targetRoomId}/issues/${issue.id}`}>
+                          {issue.title}
+                        </Link>
+                        {roomTitle && (
+                          <div className="assigned-item__room">{roomTitle}</div>
+                        )}
+                      </div>
+                      <div className="assigned-item__badges">
+                        <span className="tag-pill">{issue.tag}</span>
+                        <span className={`priority-pill priority-pill--${(issue.priority || 'medium').toLowerCase()}`}>
+                          {issue.priority || 'Medium'}
+                        </span>
+                        {issue.blocked && <span className="badge badge--danger">Blocked</span>}
+                        <span className="badge">{issue.status}</span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

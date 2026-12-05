@@ -72,7 +72,8 @@ export default function PinnedLinksBar({
     }
   }
 
-  async function handleRemoveLink(linkId) {
+  async function handleRemoveLink(linkId, linkLabel) {
+    if (!window.confirm(`Remove pinned link "${linkLabel}"?`)) return;
     setError('');
     setRemovingId(linkId);
     try {
@@ -120,9 +121,11 @@ export default function PinnedLinksBar({
                   className="pinned-links__remove"
                   aria-label={`Remove ${link.label}`}
                   disabled={removingId === link.id}
-                  onClick={() => handleRemoveLink(link.id)}
+                  onClick={() => handleRemoveLink(link.id, link.label)}
                 >
-                  ×
+                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  </svg>
                 </button>
               </li>
             );

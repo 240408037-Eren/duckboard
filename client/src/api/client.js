@@ -4,7 +4,7 @@ const TOKEN_KEY = 'duckboard_token';
 export async function apiRequest(path, { method = 'GET', body, token, signal } = {}) {
   const headers = {};
   const init = { method, headers, signal };
-  const authToken = token ?? localStorage.getItem(TOKEN_KEY);
+  const authToken = token || localStorage.getItem(TOKEN_KEY) || '';
 
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
@@ -25,6 +25,11 @@ export async function apiRequest(path, { method = 'GET', body, token, signal } =
   const data = contentType.includes('application/json') ? await response.json() : null;
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new CustomEvent('duckboard:unauthorized'));
+    }
+
     const message = (data && data.error) || `Request failed with status ${response.status}`;
     const err = new Error(message);
     err.status = response.status;

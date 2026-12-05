@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 
 export default function RoomsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -13,6 +15,7 @@ export default function RoomsPage() {
 
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [template, setTemplate] = useState('blank');
   const [creating, setCreating] = useState(false);
 
   const [joinCode, setJoinCode] = useState('');
@@ -55,12 +58,14 @@ export default function RoomsPage() {
         body: {
           title: trimmed,
           deadline: deadline ? new Date(deadline).toISOString() : null,
+          template,
         },
       });
       if (data?.room) {
         setRooms((prev) => [data.room, ...prev]);
         setTitle('');
         setDeadline('');
+        setTemplate('blank');
       }
     } catch (err) {
       setError(err.message || 'Could not create room');
@@ -109,6 +114,19 @@ export default function RoomsPage() {
                 />
               </label>
               <label className="field">
+                <span className="field__label">Starter template</span>
+                <select
+                  className="select"
+                  value={template}
+                  onChange={(e) => setTemplate(e.target.value)}
+                >
+                  <option value="blank">Blank Board</option>
+                  <option value="game-jam">Game Jam (48h)</option>
+                  <option value="hackathon">Hackathon Sprint</option>
+                  <option value="workshop">Student Workshop</option>
+                </select>
+              </label>
+              <label className="field">
                 <span className="field__label">Sprint deadline (optional)</span>
                 <input
                   type="datetime-local"
@@ -145,34 +163,48 @@ export default function RoomsPage() {
             </form>
           </div>
 
-          <section className="rooms-list-section" aria-label="Rooms list">
+          <section className="rooms-section">
             <h2 className="section-title">Active Rooms</h2>
             {loading ? (
-              <p className="muted-text">Loading rooms...</p>
+              <p className="muted-text">Loading your rooms...</p>
             ) : rooms.length === 0 ? (
-              <div className="panel">
-                <p className="muted-text">
-                  You are not in any rooms yet. Create one above or join with a code!
-                </p>
-              </div>
+              <p className="empty-state">
+                No rooms yet. Create one above or join with a teammate&apos;s code.
+              </p>
             ) : (
               <div className="rooms-grid">
-                {rooms.map((room) => (
-                  <Link key={room.id} to={`/rooms/${room.id}`} className="room-card">
-                    <div className="room-card__top">
-                      <h3 className="room-card__title">{room.title}</h3>
-                      <code className="join-code-chip">{room.joinCode}</code>
-                    </div>
-                    <div className="room-card__meta">
-                      <span>{room.members?.length || 1} members</span>
-                      <span>
-                        {room.deadline
-                          ? `Due ${new Date(room.deadline).toLocaleDateString()}`
-                          : 'No deadline'}
-                      </span>
-                    </div>
-                  </Link>
-                ))}
+                {rooms.map((room) => {
+                  const isOwner = Boolean(
+                    room.ownerId && user?.id && String(room.ownerId) === String(user.id)
+                  );
+                  const stats = room.issueStats || { total: 0, done: 0, blocked: 0 };
+                  return (
+                    <Link key={room.id} to={`/rooms/${room.id}`} className="room-card">
+                      <div className="room-card__top">
+                        <h3 className="room-card__title">{room.title}</h3>
+                        <div className="room-card__chips">
+                          {isOwner && <span className="badge">Owner</span>}
+                          <code className="join-code-chip">{room.joinCode}</code>
+                        </div>
+                      </div>
+                      <div className="room-card__meta">
+                        <span>
+                          {room.members?.length || 1}{' '}
+                          {room.members?.length === 1 ? 'member' : 'members'}
+                        </span>
+                        <span>
+                          {stats.done}/{stats.total} done
+                          {stats.blocked > 0 ? ` · ${stats.blocked} blocked` : ''}
+                        </span>
+                        <span>
+                          {room.deadline
+                            ? `Due ${new Date(room.deadline).toLocaleDateString()}`
+                            : 'No deadline'}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>

@@ -54,7 +54,7 @@ export default function RoomsPage() {
         method: 'POST',
         body: {
           title: trimmed,
-          deadline: deadline || null,
+          deadline: deadline ? new Date(deadline).toISOString() : null,
         },
       });
       if (data?.room) {

@@ -1,13 +1,6 @@
 import QuickAddForm from './QuickAddForm.jsx';
 import IssueCard from './IssueCard.jsx';
-
-function DoneDuckBadge({ count }) {
-  return (
-    <span className="done-duck-badge" title={`${count} done`}>
-      🦆 {count}
-    </span>
-  );
-}
+import { DoneDuckBadge } from './DuckAvatar.jsx';
 
 export default function BoardColumn({
   status,

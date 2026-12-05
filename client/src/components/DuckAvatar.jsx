@@ -77,14 +77,14 @@ export default function DuckAvatar({
   );
 }
 
-export function DoneDuckBadge() {
+export function DoneDuckBadge({ count = null }) {
   return (
-    <span className="done-duck-badge" title="Done">
+    <span className="done-duck-badge" title={count !== null ? `${count} done` : 'Done'}>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="#dcfce7" stroke="#15803d" strokeWidth="1.5" />
         <path d="M8 12.5 L11 15.5 L16.5 9.5" fill="none" stroke="#15803d" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      <span>Done</span>
+      <span>{count !== null ? count : 'Done'}</span>
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -8,6 +8,7 @@ import StatusBanner from '../components/StatusBanner.jsx';
 import FilterBar from '../components/FilterBar.jsx';
 import BoardColumn from '../components/BoardColumn.jsx';
 import PinnedLinksBar from '../components/PinnedLinksBar.jsx';
+import DuckAvatar from '../components/DuckAvatar.jsx';
 
 const COLUMNS = ['To Do', 'In Progress', 'Review', 'Done'];
 
@@ -20,9 +21,14 @@ function formatCountdown(deadline, nowMs) {
   if (diffMs <= 0) return 'Sprint Ended';
 
   const totalMinutes = Math.floor(diffMs / 60000);
-  const hours = Math.floor(totalMinutes / 60);
+  const totalHours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return `${hours}h ${minutes}m left`;
+  if (totalHours >= 24) {
+    const days = Math.floor(totalHours / 24);
+    const remHours = totalHours % 24;
+    return `${days}d ${remHours}h left`;
+  }
+  return `${totalHours}h ${minutes}m left`;
 }
 
 function toLocalDatetimeInput(value) {
@@ -37,27 +43,43 @@ export default function BoardPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const q = useBoardStore((s) => s.q);
   const tag = useBoardStore((s) => s.tag);
   const blockedOnly = useBoardStore((s) => s.blockedOnly);
+  const assigneeId = useBoardStore((s) => s.assigneeId);
+  const priority = useBoardStore((s) => s.priority);
+  const sort = useBoardStore((s) => s.sort);
+  const setAssigneeId = useBoardStore((s) => s.setAssigneeId);
   const toggleBlockedOnly = useBoardStore((s) => s.toggleBlockedOnly);
+  const resetFilters = useBoardStore((s) => s.resetFilters);
 
   const [room, setRoom] = useState(null);
   const [issues, setIssues] = useState([]);
+  const [roomStats, setRoomStats] = useState({ total: 0, done: 0, blocked: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [errorDetails, setErrorDetails] = useState([]);
+  const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [savingRoom, setSavingRoom] = useState(false);
+  const [debouncedQ, setDebouncedQ] = useState(q);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNowMs(Date.now());
-    }, 30000);
+    resetFilters();
+  }, [id, resetFilters]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -85,39 +107,65 @@ export default function BoardPage() {
     return () => controller.abort();
   }, [id]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadIssues() {
-      setLoading(true);
+  const fetchIssues = useCallback(
+    async ({ signal, silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
       setError('');
       setErrorDetails([]);
       try {
         const params = new URLSearchParams();
-        if (q.trim()) params.set('q', q.trim());
+        if (debouncedQ.trim()) params.set('q', debouncedQ.trim());
         if (tag) params.set('tag', tag);
         if (blockedOnly) params.set('blocked', 'true');
+        if (assigneeId) params.set('assigneeId', assigneeId);
+        if (priority) params.set('priority', priority);
+        if (sort && sort !== 'newest') params.set('sort', sort);
 
         const queryString = params.toString();
         const path = queryString
           ? `/api/rooms/${id}/issues?${queryString}`
           : `/api/rooms/${id}/issues`;
 
-        const data = await apiRequest(path, { signal: controller.signal });
+        const data = await apiRequest(path, { signal });
         setIssues(Array.isArray(data?.issues) ? data.issues : []);
+        if (data?.roomStats) {
+          setRoomStats(data.roomStats);
+        }
       } catch (err) {
         if (err.name !== 'AbortError') {
           setError(err.message || 'Failed to load issues');
           setErrorDetails(err.details || []);
         }
       } finally {
-        setLoading(false);
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    }
+    },
+    [id, debouncedQ, tag, blockedOnly, assigneeId, priority, sort]
+  );
 
-    loadIssues();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchIssues({ signal: controller.signal });
     return () => controller.abort();
-  }, [id, q, tag, blockedOnly]);
+  }, [fetchIssues]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchIssues({ silent: true });
+      }
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [fetchIssues]);
+
+  function showNotice(text) {
+    setNotice(text);
+    setTimeout(() => setNotice(''), 2500);
+  }
 
   async function handleQuickAdd(payload) {
     setError('');
@@ -129,6 +177,7 @@ export default function BoardPage() {
       });
       if (data?.issue) {
         setIssues((prev) => [data.issue, ...prev]);
+        setRoomStats((prev) => ({ ...prev, total: prev.total + 1 }));
       }
     } catch (err) {
       setError(err.message || 'Failed to create issue');
@@ -136,50 +185,137 @@ export default function BoardPage() {
     }
   }
 
-  async function handleMoveIssue(issue, nextStatus) {
+  async function handleMoveIssue(issueRef, nextStatus) {
+    const target = issues.find((item) => item.id === issueRef.id);
+    if (!target || target.status === nextStatus) return;
+
+    const prevIssues = issues;
+    const prevStats = roomStats;
+    const willClearBlocked = nextStatus === 'Done' && target.blocked;
+
+    // optimistic board update
+    setIssues((prev) =>
+      prev.map((item) =>
+        item.id === target.id
+          ? {
+              ...item,
+              status: nextStatus,
+              blocked: nextStatus === 'Done' ? false : item.blocked,
+              blockerNote: nextStatus === 'Done' ? '' : item.blockerNote,
+            }
+          : item
+      )
+    );
+    setRoomStats((prev) => ({
+      ...prev,
+      done:
+        prev.done +
+        (nextStatus === 'Done' ? 1 : 0) -
+        (target.status === 'Done' ? 1 : 0),
+      blocked: prev.blocked - (willClearBlocked ? 1 : 0),
+    }));
+
     setError('');
     setErrorDetails([]);
     try {
-      const data = await apiRequest(`/api/issues/${issue.id}`, {
+      const data = await apiRequest(`/api/issues/${target.id}`, {
         method: 'PATCH',
         body: { status: nextStatus },
       });
-      const updated = data?.issue || { ...issue, status: nextStatus };
-      setIssues((prev) => prev.map((item) => (item.id === issue.id ? updated : item)));
+      if (data?.issue) {
+        setIssues((prev) => prev.map((item) => (item.id === target.id ? data.issue : item)));
+      }
     } catch (err) {
+      setIssues(prevIssues);
+      setRoomStats(prevStats);
       setError(err.message || 'Failed to move issue');
       setErrorDetails(err.details || []);
     }
   }
 
   async function handleToggleBlocked(issue) {
+    if (issue.status === 'Done') return;
+    const prevIssues = issues;
+    const prevStats = roomStats;
+    const nextBlocked = !issue.blocked;
+
+    setIssues((prev) =>
+      prev.map((item) =>
+        item.id === issue.id
+          ? { ...item, blocked: nextBlocked, blockerNote: nextBlocked ? item.blockerNote : '' }
+          : item
+      )
+    );
+    setRoomStats((prev) => ({
+      ...prev,
+      blocked: prev.blocked + (nextBlocked ? 1 : -1),
+    }));
+
     setError('');
     setErrorDetails([]);
-    const nextBlocked = !issue.blocked;
     try {
       const data = await apiRequest(`/api/issues/${issue.id}`, {
         method: 'PATCH',
         body: { blocked: nextBlocked },
       });
-      const updated = data?.issue || { ...issue, blocked: nextBlocked };
-      setIssues((prev) => {
-        const mapped = prev.map((item) => (item.id === issue.id ? updated : item));
-        return blockedOnly ? mapped.filter((item) => item.blocked) : mapped;
-      });
+      if (data?.issue) {
+        setIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
+      }
     } catch (err) {
+      setIssues(prevIssues);
+      setRoomStats(prevStats);
       setError(err.message || 'Failed to toggle blocked status');
       setErrorDetails(err.details || []);
     }
   }
 
-  async function handleCopyCode() {
-    if (!room?.joinCode) return;
+  async function handleClaimIssue(issue) {
+    if (!user?.id) return;
+    setError('');
+    setErrorDetails([]);
     try {
-      await navigator.clipboard.writeText(room.joinCode);
+      const data = await apiRequest(`/api/issues/${issue.id}`, {
+        method: 'PATCH',
+        body: { assigneeId: user.id },
+      });
+      if (data?.issue) {
+        setIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
+        showNotice(`Claimed "${issue.title}"`);
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to claim issue');
+      setErrorDetails(err.details || []);
+    }
+  }
+
+  async function handleAddTag(cleanTag) {
+    setError('');
+    setErrorDetails([]);
+    try {
+      const data = await apiRequest(`/api/rooms/${id}`, {
+        method: 'PATCH',
+        body: { addTag: cleanTag },
+      });
+      if (data?.room) {
+        setRoom(data.room);
+        showNotice(`Added tag "${cleanTag}"`);
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to add tag');
+      setErrorDetails(err.details || []);
+    }
+  }
+
+  async function handleCopyInviteLink() {
+    if (!room?.joinCode) return;
+    const inviteUrl = `${window.location.origin}/join/${room.joinCode}`;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
+      showNotice(`Copied invite link (${room.joinCode})`);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError('Could not copy join code to clipboard');
+      setError('Could not copy invite link to clipboard');
     }
   }
 
@@ -200,6 +336,7 @@ export default function BoardPage() {
         setRoom(data.room);
         setEditTitle(data.room.title || '');
         setEditDeadline(toLocalDatetimeInput(data.room.deadline));
+        showNotice('Room settings updated');
       }
       setSettingsOpen(false);
     } catch (err) {
@@ -222,6 +359,7 @@ export default function BoardPage() {
       if (data?.room) {
         setRoom(data.room);
         setEditDeadline('');
+        showNotice('Deadline cleared');
       }
     } catch (err) {
       setError(err.message || 'Failed to clear deadline');
@@ -242,6 +380,7 @@ export default function BoardPage() {
       });
       if (data?.room) {
         setRoom(data.room);
+        showNotice(`New join code: ${data.room.joinCode}`);
       }
     } catch (err) {
       setError(err.message || 'Failed to regenerate join code');
@@ -266,10 +405,29 @@ export default function BoardPage() {
     }
   }
 
+  async function handleLeaveRoom() {
+    if (!window.confirm('Leave this jam room? Your assigned tasks will become unassigned.')) return;
+    setError('');
+    setErrorDetails([]);
+    try {
+      await apiRequest(`/api/rooms/${id}/leave`, { method: 'POST' });
+      navigate('/rooms', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Failed to leave room');
+      setErrorDetails(err.details || []);
+    }
+  }
+
   const countdownLabel = formatCountdown(room?.deadline, nowMs);
-  const blockedCount = issues.filter((item) => item.blocked).length;
   const ownerId = room?.ownerId?.id || room?.ownerId;
   const isOwner = Boolean(ownerId && user?.id && String(ownerId) === String(user.id));
+  const members = Array.isArray(room?.members) ? room.members : [];
+  const roomTags = Array.isArray(room?.tags) && room.tags.length > 0 ? room.tags : undefined;
+  const hasFilters = Boolean(
+    debouncedQ.trim() || tag || blockedOnly || assigneeId || priority || sort !== 'newest'
+  );
+  const progressPct =
+    roomStats.total > 0 ? Math.round((roomStats.done / roomStats.total) * 100) : 0;
 
   return (
     <div className="workspace-layout">
@@ -294,18 +452,22 @@ export default function BoardPage() {
                   onClick={toggleBlockedOnly}
                   aria-pressed={blockedOnly}
                 >
-                  {blockedCount} Blocked
+                  {roomStats.blocked} Blocked
                 </button>
+
+                <span className="progress-pill">
+                  {roomStats.done}/{roomStats.total} Done ({progressPct}%)
+                </span>
               </div>
             </div>
 
             {room?.joinCode && (
               <div className="board-header__code">
                 <code className="join-code-chip">{room.joinCode}</code>
-                <button type="button" className="btn" onClick={handleCopyCode}>
-                  {copied ? 'Copied!' : 'Copy code'}
+                <button type="button" className="btn" onClick={handleCopyInviteLink}>
+                  {copied ? 'Copied link!' : 'Copy Invite Link'}
                 </button>
-                {isOwner && (
+                {isOwner ? (
                   <button
                     type="button"
                     className="btn"
@@ -313,10 +475,39 @@ export default function BoardPage() {
                   >
                     {settingsOpen ? 'Close Settings' : 'Room Settings'}
                   </button>
+                ) : (
+                  <button type="button" className="btn" onClick={handleLeaveRoom}>
+                    Leave Room
+                  </button>
                 )}
               </div>
             )}
           </header>
+
+          {members.length > 0 && (
+            <section className="member-roster" aria-label="Room members">
+              <span className="member-roster__label">Team ({members.length}):</span>
+              <div className="member-roster__list">
+                {members.map((member) => {
+                  const active = assigneeId === member.id;
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      className={`member-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => setAssigneeId(member.id)}
+                      title={`Filter tasks assigned to ${member.name}`}
+                    >
+                      <DuckAvatar avatar={member.avatar} name={member.name} size={20} />
+                      {String(member.id) === String(ownerId) && (
+                        <span className="member-chip__owner">Owner</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {isOwner && settingsOpen && (
             <section className="panel room-settings" aria-label="Room settings">
@@ -381,8 +572,19 @@ export default function BoardPage() {
             onLinksChange={(links) => setRoom((prev) => (prev ? { ...prev, links } : prev))}
           />
 
-          <FilterBar />
+          <FilterBar tags={roomTags} members={members} onAddTag={handleAddTag} />
+
+          {notice && <StatusBanner type="success" message={notice} />}
           <StatusBanner type="error" message={error} details={errorDetails} />
+
+          {!loading && hasFilters && issues.length === 0 && (
+            <div className="panel empty-filter-state">
+              <p>No issues match your current filters.</p>
+              <button type="button" className="btn btn--primary" onClick={resetFilters}>
+                Clear filters
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <p className="muted-text">Loading board...</p>
@@ -392,10 +594,12 @@ export default function BoardPage() {
                 <BoardColumn
                   key={status}
                   status={status}
+                  tags={roomTags}
                   issues={issues.filter((item) => item.status === status)}
                   onQuickAdd={handleQuickAdd}
                   onMoveIssue={handleMoveIssue}
                   onToggleBlocked={handleToggleBlocked}
+                  onClaimIssue={handleClaimIssue}
                 />
               ))}
             </div>

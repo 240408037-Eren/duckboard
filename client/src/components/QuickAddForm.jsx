@@ -1,11 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-const TAGS = ['Code', 'Art', 'Audio', 'Design'];
+const DEFAULT_TAGS = ['Code', 'Art', 'Audio', 'Design', 'QA'];
+const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 
-export default function QuickAddForm({ onAdd }) {
+export default function QuickAddForm({ tags = DEFAULT_TAGS, onAdd }) {
   const [title, setTitle] = useState('');
-  const [tag, setTag] = useState('Code');
+  const [tag, setTag] = useState(tags[0] || 'Code');
+  const [priority, setPriority] = useState('Medium');
   const [submitting, setSubmitting] = useState(false);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (tags.length > 0 && !tags.includes(tag)) {
+      setTag(tags[0]);
+    }
+  }, [tags, tag]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -14,8 +23,9 @@ export default function QuickAddForm({ onAdd }) {
 
     setSubmitting(true);
     try {
-      await onAdd({ title: trimmed, tag, status: 'To Do' });
+      await onAdd({ title: trimmed, tag, priority, status: 'To Do' });
       setTitle('');
+      inputRef.current?.focus();
     } finally {
       setSubmitting(false);
     }
@@ -24,9 +34,10 @@ export default function QuickAddForm({ onAdd }) {
   return (
     <form className="quick-add" onSubmit={handleSubmit}>
       <input
+        ref={inputRef}
         type="text"
         className="input quick-add__input"
-        placeholder="+ Quick add issue..."
+        placeholder="Quick add issue..."
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={120}
@@ -39,9 +50,21 @@ export default function QuickAddForm({ onAdd }) {
           onChange={(e) => setTag(e.target.value)}
           aria-label="Issue tag"
         >
-          {TAGS.map((item) => (
+          {tags.map((item) => (
             <option key={item} value={item}>
               {item}
+            </option>
+          ))}
+        </select>
+        <select
+          className="select quick-add__select"
+          value={priority}
+          onChange={(e) => setPriority(e.target.value)}
+          aria-label="Issue priority"
+        >
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p}
             </option>
           ))}
         </select>

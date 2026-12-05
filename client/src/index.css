@@ -133,6 +133,11 @@ button {
   background: transparent;
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .sidebar {
   width: 210px;
   padding: 16px;
@@ -958,6 +963,7 @@ button {
 .issue-card__moves {
   display: flex;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .btn-move {
@@ -967,6 +973,8 @@ button {
   background: var(--surface-muted);
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-move:disabled {

@@ -11,8 +11,11 @@ export default function BoardColumn({
   onMoveIssue,
   onToggleBlocked,
   onClaimIssue,
+  onSelectIssue,
+  isMobileHidden = false,
 }) {
   const [dragOver, setDragOver] = useState(false);
+  const statusSlug = status.toLowerCase().replace(/\s+/g, '_');
 
   function handleDragOver(e) {
     e.preventDefault();
@@ -35,14 +38,19 @@ export default function BoardColumn({
 
   return (
     <section
-      className={`board-column ${dragOver ? 'board-column--drag-over' : ''}`}
+      className={`board-column ${dragOver ? 'board-column--drag-over' : ''} ${
+        isMobileHidden ? 'is-mobile-hidden' : ''
+      }`.trim()}
       aria-label={status}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <header className="board-column__header">
-        <h2 className="board-column__title">{status}</h2>
+        <h2 className="board-column__title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+          <span className={`col-dot col-dot--${statusSlug}`} aria-hidden="true" />
+          <span>{status}</span>
+        </h2>
         {status === 'Done' ? (
           <DoneDuckBadge count={issues.length} />
         ) : (
@@ -63,6 +71,7 @@ export default function BoardColumn({
               onMove={onMoveIssue}
               onToggleBlocked={onToggleBlocked}
               onClaim={onClaimIssue}
+              onSelectIssue={onSelectIssue}
             />
           ))
         )}

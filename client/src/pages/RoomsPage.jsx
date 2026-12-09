@@ -166,7 +166,10 @@ export default function RoomsPage() {
           <section className="rooms-section">
             <h2 className="section-title">Active Rooms</h2>
             {loading ? (
-              <p className="muted-text">Loading your rooms...</p>
+              <div className="rooms-grid" aria-label="Loading rooms">
+                <div className="skeleton skeleton-card" />
+                <div className="skeleton skeleton-card" />
+              </div>
             ) : rooms.length === 0 ? (
               <p className="empty-state">
                 No rooms yet. Create one above or join with a teammate&apos;s code.
@@ -178,6 +181,7 @@ export default function RoomsPage() {
                     room.ownerId && user?.id && String(room.ownerId) === String(user.id)
                   );
                   const stats = room.issueStats || { total: 0, done: 0, blocked: 0 };
+                  const pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
                   return (
                     <Link key={room.id} to={`/rooms/${room.id}`} className="room-card">
                       <div className="room-card__top">
@@ -201,6 +205,9 @@ export default function RoomsPage() {
                             ? `Due ${new Date(room.deadline).toLocaleDateString()}`
                             : 'No deadline'}
                         </span>
+                      </div>
+                      <div className="board-progress__track" style={{ width: '100%', marginTop: 10 }} aria-hidden="true">
+                        <div className="board-progress__fill" style={{ width: `${pct}%` }} />
                       </div>
                     </Link>
                   );

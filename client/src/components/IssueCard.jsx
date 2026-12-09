@@ -3,7 +3,7 @@ import DuckAvatar from './DuckAvatar.jsx';
 
 const STATUSES = ['To Do', 'In Progress', 'Review', 'Done'];
 
-export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim }) {
+export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onSelectIssue }) {
   const currentIndex = STATUSES.indexOf(issue.status);
   const prevStatus = currentIndex > 0 ? STATUSES[currentIndex - 1] : null;
   const nextStatus =
@@ -28,7 +28,7 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim }) {
     <article
       className={`issue-card issue-card--priority-${prioritySlug} ${
         issue.blocked ? 'issue-card--blocked' : ''
-      }`}
+      } ${isDone ? 'issue-card--done' : ''}`.trim()}
       draggable
       onDragStart={handleDragStart}
     >
@@ -52,7 +52,17 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim }) {
       </div>
 
       <h3 className="issue-card__title">
-        <Link to={`/rooms/${issue.roomId}/issues/${issue.id}`}>{issue.title}</Link>
+        <Link
+          to={`/rooms/${issue.roomId}/issues/${issue.id}`}
+          onClick={(e) => {
+            if (onSelectIssue && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              onSelectIssue(issue);
+            }
+          }}
+        >
+          {issue.title}
+        </Link>
       </h3>
 
       {issue.blocked && issue.blockerNote && (
@@ -103,7 +113,9 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim }) {
             aria-label={`Move ${issue.title} to ${prevStatus || 'previous column'}`}
             title={prevStatus ? `Move to ${prevStatus}` : 'At first column'}
           >
-            &lt;-
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
           <button
             type="button"
@@ -113,7 +125,9 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim }) {
             aria-label={`Move ${issue.title} to ${nextStatus || 'next column'}`}
             title={nextStatus ? `Move to ${nextStatus}` : 'At last column'}
           >
-            -&gt;
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
       </div>

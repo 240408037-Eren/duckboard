@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import DuckAvatar, { DUCK_AVATAR_OPTIONS } from '../components/DuckAvatar.jsx';
+import DuckLogo from '../components/DuckLogo.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 
 export default function AuthPage({ mode = 'login' }) {
@@ -19,6 +20,10 @@ export default function AuthPage({ mode = 'login' }) {
   const [error, setError] = useState(null);
 
   const redirectTo = searchParams.get('redirect') || '/rooms';
+
+  useEffect(() => {
+    setError(null);
+  }, [mode]);
 
   if (user) {
     return <Navigate to={redirectTo} replace />;
@@ -47,6 +52,10 @@ export default function AuthPage({ mode = 'login' }) {
 
   return (
     <main className="app-shell auth-card">
+      <div className="landing-brand-lockup" style={{ marginBottom: 12 }}>
+        <DuckLogo size={42} variant="accent" />
+        <span className="badge">DuckBoard</span>
+      </div>
       <h1>{isRegister ? 'Create your DuckBoard account' : 'Log in to DuckBoard'}</h1>
       {error && <StatusBanner type="error" message={error.message} details={error.details} />}
 

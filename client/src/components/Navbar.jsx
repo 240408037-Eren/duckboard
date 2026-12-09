@@ -1,22 +1,24 @@
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import DuckAvatar from './DuckAvatar.jsx';
+import DuckLogo from './DuckLogo.jsx';
 
 export default function Navbar({ user = null, onLogout }) {
   return (
     <header className="navbar">
       <Link to="/" className="navbar__brand">
-        <span className="badge">DuckBoard</span>
-        <span className="navbar__subtitle">Sprint &amp; Jam Room Workspace</span>
+        <DuckLogo size={28} variant="accent" />
+        <span className="navbar__wordmark">DuckBoard</span>
+        <span className="navbar__subtitle">Jam Workspace</span>
       </Link>
 
       <nav className="navbar__actions" aria-label="Primary">
         {user ? (
           <>
-            <Link to="/rooms" className="nav-link">Rooms</Link>
-            <Link to="/profile" className="nav-link navbar__user-link">
+            <NavLink to="/rooms" className="nav-link">Rooms</NavLink>
+            <NavLink to="/profile" className="nav-link navbar__user-link">
               <DuckAvatar avatar={user.avatar} size={24} label={user.name} />
               <span>{user.name}</span>
-            </Link>
+            </NavLink>
             {onLogout && (
               <button type="button" className="btn btn--ghost" onClick={onLogout}>
                 Log out
@@ -25,7 +27,7 @@ export default function Navbar({ user = null, onLogout }) {
           </>
         ) : (
           <>
-            <Link to="/login" className="nav-link">Log in</Link>
+            <NavLink to="/login" className="nav-link">Log in</NavLink>
             <Link to="/register" className="btn btn--primary">Register</Link>
           </>
         )}

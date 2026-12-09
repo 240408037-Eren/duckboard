@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import DuckLogo from '../components/DuckLogo.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
 
 export default function JoinRoomPage() {
@@ -52,7 +53,10 @@ export default function JoinRoomPage() {
 
   return (
     <main className="app-shell auth-card">
-      <span className="badge">Room Invite</span>
+      <div className="landing-brand-lockup" style={{ marginBottom: 12 }}>
+        <DuckLogo size={40} variant="accent" />
+        <span className="badge">Room Invite</span>
+      </div>
       {loading && <StatusBanner type="info" message="Looking up jam room..." />}
       {error && <StatusBanner type="error" message={error} />}
 

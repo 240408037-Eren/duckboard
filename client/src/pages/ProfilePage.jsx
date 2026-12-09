@@ -123,7 +123,9 @@ export default function ProfilePage() {
                         )}
                       </div>
                       <div className="assigned-item__badges">
-                        <span className="tag-pill">{issue.tag}</span>
+                        <span className={`tag-pill tag-pill--${(issue.tag || 'code').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+                          {issue.tag}
+                        </span>
                         <span className={`priority-pill priority-pill--${(issue.priority || 'medium').toLowerCase()}`}>
                           {issue.priority || 'Medium'}
                         </span>

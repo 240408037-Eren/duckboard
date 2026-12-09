@@ -9,6 +9,7 @@ import FilterBar from '../components/FilterBar.jsx';
 import BoardColumn from '../components/BoardColumn.jsx';
 import PinnedLinksBar from '../components/PinnedLinksBar.jsx';
 import DuckAvatar from '../components/DuckAvatar.jsx';
+import IssueDrawer from '../components/IssueDrawer.jsx';
 
 const COLUMNS = ['To Do', 'In Progress', 'Review', 'Done'];
 
@@ -58,6 +59,8 @@ export default function BoardPage() {
   const [issues, setIssues] = useState([]);
   const [roomStats, setRoomStats] = useState({ total: 0, done: 0, blocked: 0 });
   const [loading, setLoading] = useState(true);
+  const [drawerIssueId, setDrawerIssueId] = useState(null);
+  const [mobileCol, setMobileCol] = useState('To Do');
   const [error, setError] = useState('');
   const [errorDetails, setErrorDetails] = useState([]);
   const [notice, setNotice] = useState('');
@@ -82,6 +85,17 @@ export default function BoardPage() {
     const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        if (drawerIssueId) setDrawerIssueId(null);
+        else if (settingsOpen) setSettingsOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerIssueId, settingsOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -455,8 +469,11 @@ export default function BoardPage() {
                   {roomStats.blocked} Blocked
                 </button>
 
-                <span className="progress-pill">
-                  {roomStats.done}/{roomStats.total} Done ({progressPct}%)
+                <span className="progress-pill board-progress">
+                  <span className="board-progress__track" aria-hidden="true">
+                    <span className="board-progress__fill" style={{ width: `${progressPct}%` }} />
+                  </span>
+                  <span>{roomStats.done}/{roomStats.total} Done ({progressPct}%)</span>
                 </span>
               </div>
             </div>
@@ -574,7 +591,6 @@ export default function BoardPage() {
 
           <FilterBar tags={roomTags} members={members} onAddTag={handleAddTag} />
 
-          {notice && <StatusBanner type="success" message={notice} />}
           <StatusBanner type="error" message={error} details={errorDetails} />
 
           {!loading && hasFilters && issues.length === 0 && (
@@ -586,8 +602,41 @@ export default function BoardPage() {
             </div>
           )}
 
+          {!loading && (
+            <div className="mobile-col-tabs" role="tablist" aria-label="Board columns">
+              {COLUMNS.map((status) => {
+                const count = issues.filter((item) => item.status === status).length;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileCol === status}
+                    className={`mobile-col-tab ${mobileCol === status ? 'is-active' : ''}`}
+                    onClick={() => setMobileCol(status)}
+                  >
+                    <span>{status}</span>
+                    <span>({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {loading ? (
-            <p className="muted-text">Loading board...</p>
+            <div className="board-grid" aria-label="Loading board">
+              {COLUMNS.map((status) => (
+                <section key={status} className="board-column">
+                  <header className="board-column__header">
+                    <h2 className="board-column__title">{status}</h2>
+                  </header>
+                  <div className="board-column__list">
+                    <div className="skeleton skeleton-card" />
+                    <div className="skeleton skeleton-card" />
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <div className="board-grid">
               {COLUMNS.map((status) => (
@@ -600,12 +649,38 @@ export default function BoardPage() {
                   onMoveIssue={handleMoveIssue}
                   onToggleBlocked={handleToggleBlocked}
                   onClaimIssue={handleClaimIssue}
+                  onSelectIssue={(item) => setDrawerIssueId(item.id)}
+                  isMobileHidden={mobileCol !== status}
                 />
               ))}
             </div>
           )}
         </main>
       </div>
+
+      {notice && (
+        <div className="toast" role="status" aria-live="polite">
+          {notice}
+        </div>
+      )}
+
+      {drawerIssueId && (
+        <IssueDrawer
+          issueId={drawerIssueId}
+          roomId={id}
+          currentUser={user}
+          onClose={() => setDrawerIssueId(null)}
+          onIssueUpdated={(updated) => {
+            setIssues((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+            loadBoard();
+          }}
+          onIssueDeleted={(deletedId) => {
+            setIssues((prev) => prev.filter((item) => item.id !== deletedId));
+            setDrawerIssueId(null);
+            loadBoard();
+          }}
+        />
+      )}
     </div>
   );
 }

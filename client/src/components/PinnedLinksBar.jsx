@@ -21,6 +21,7 @@ export default function PinnedLinksBar({
 }) {
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
+  const [showPinForm, setShowPinForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [removingId, setRemovingId] = useState('');
   const [error, setError] = useState('');
@@ -64,6 +65,7 @@ export default function PinnedLinksBar({
       });
       setLabel('');
       setUrl('');
+      setShowPinForm(false);
       onLinksChange?.(data?.links || []);
     } catch (err) {
       setError(err.message || 'Failed to add pinned link.');
@@ -93,15 +95,30 @@ export default function PinnedLinksBar({
     <section className="pinned-links" aria-label="Pinned links">
       <div className="pinned-links__header">
         <h2 className="pinned-links__title">Pinned Links</h2>
-        <span className="pinned-links__count">
-          {links.length} / {MAX_PINNED_LINKS}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="pinned-links__count">
+            {links.length} / {MAX_PINNED_LINKS}
+          </span>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            style={{ padding: '4px 10px', fontSize: '0.8rem' }}
+            disabled={atLimit && !showPinForm}
+            onClick={() => {
+              setError('');
+              setShowPinForm((prev) => !prev);
+            }}
+            aria-expanded={showPinForm}
+          >
+            {showPinForm ? 'Close' : '+ Pin'}
+          </button>
+        </div>
       </div>
 
       <StatusBanner type="error" message={error} />
 
       {links.length === 0 ? (
-        <p className="pinned-links__empty">No pinned links yet. Add a repo, design doc, or build link.</p>
+        <p className="pinned-links__empty">No pinned links yet. Click + Pin to add a repo, Figma, or build link.</p>
       ) : (
         <ul className="pinned-links__list">
           {links.map((link) => {
@@ -133,28 +150,30 @@ export default function PinnedLinksBar({
         </ul>
       )}
 
-      <form className="pinned-links__form" onSubmit={handleAddLink} noValidate>
-        <input
-          type="text"
-          className="input"
-          placeholder="Label (e.g. Figma)"
-          value={label}
-          maxLength={40}
-          disabled={atLimit || submitting}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <input
-          type="url"
-          className="input pinned-links__url-input"
-          placeholder="https://..."
-          value={url}
-          disabled={atLimit || submitting}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <button type="submit" className="btn btn--primary" disabled={atLimit || submitting}>
-          {submitting ? 'Adding...' : 'Pin Link'}
-        </button>
-      </form>
+      {showPinForm && (
+        <form className="pinned-links__form pin-popover" onSubmit={handleAddLink} noValidate>
+          <input
+            type="text"
+            className="input"
+            placeholder="Label (e.g. Figma)"
+            value={label}
+            maxLength={40}
+            disabled={atLimit || submitting}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          <input
+            type="url"
+            className="input pinned-links__url-input"
+            placeholder="https://..."
+            value={url}
+            disabled={atLimit || submitting}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <button type="submit" className="btn btn--primary" disabled={atLimit || submitting}>
+            {submitting ? 'Adding...' : 'Pin Link'}
+          </button>
+        </form>
+      )}
     </section>
   );
 }

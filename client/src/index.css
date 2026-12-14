@@ -2578,6 +2578,11 @@ textarea:focus {
   font-size: 0.78rem;
 }
 
+.btn-icon:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
 .btn-icon--danger:hover {
   color: var(--danger-ink);
   border-color: var(--danger-border);

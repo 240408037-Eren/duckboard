@@ -2704,6 +2704,9 @@ textarea:focus {
 /* Landing alignment & join input width */
 .landing-hero {
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .landing-brand-lockup,
@@ -2717,11 +2720,21 @@ textarea:focus {
 }
 
 .landing-join-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
   max-width: 420px;
 }
 
 .landing-join-bar input {
-  min-width: 220px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.landing-join-bar .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Modal sheet for + New Room */

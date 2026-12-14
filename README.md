@@ -8,7 +8,7 @@
 
 ## 1. Project Overview & Setup Instructions
 
-DuckBoard is a sprint and jam room workspace built for small indie teams of 5–10 people. It combines shareable room join codes (`/join/:code`), a validated pinned resource bar, a 4-column Kanban board with quick-add, bidirectional (`<-` / `->`) status moves, discipline tags, active blocker alerts, a live sprint countdown, issue detail comments, and duck avatar profiles.
+DuckBoard is a sprint and jam room workspace built for small indie teams of 5–10 people. It combines shareable room join codes (`/join/:code`), starter room templates, a validated pinned resource bar, a 4-column Kanban board with quick-add, bidirectional (`<-` / `->`) and drag-and-drop moves, custom room discipline tags, issue priorities, blocker notes, checklists, a slide-over issue drawer, a live sprint countdown, issue detail comments, and duck avatar profiles.
 
 ### Setup & Run
 1. Start MongoDB with Docker Compose at the repository root:
@@ -42,8 +42,8 @@ duckboard/
 │   ├── models/
 │   │   ├── toJSON.js                    # Shared transform converting _id to string id and stripping __v
 │   │   ├── User.js                      # User schema with email uniqueness, duck avatar, passwordHash guard
-│   │   ├── Room.js                      # Jam room schema with joinCode, deadline, http/https links, members
-│   │   ├── Issue.js                     # Task schema with 4 statuses, 4 tags, blocked flag, assignee
+│   │   ├── Room.js                      # Jam room schema with joinCode, custom tags, deadline, links, members
+│   │   ├── Issue.js                     # Task schema with 4 statuses, priority, blockerNote, checklist, assignee
 │   │   └── Comment.js                   # Issue comment schema linked by ObjectId
 │   ├── routes/
 │   │   ├── auth.js                      # Register (bcrypt cost 12), login, GET/PATCH /api/auth/me
@@ -60,8 +60,8 @@ duckboard/
     │   ├── api/client.js                # Fetch wrapper using VITE_API_URL and Bearer token header
     │   ├── context/AuthContext.jsx      # Context + useReducer session state with AbortController
     │   ├── store/useBoardStore.js       # Zustand store for board search, tag, and blocked filters
-    │   ├── components/                  # Navbar, Sidebar, ProtectedRoute, DuckAvatar, BoardColumn,
-    │   │                                # IssueCard, QuickAddForm, FilterBar, PinnedLinksBar, StatusBanner
+    │   ├── components/                  # Navbar, Sidebar, ProtectedRoute, DuckLogo, DuckAvatar, BoardColumn,
+    │   │                                # IssueCard, IssueDrawer, QuickAddForm, FilterBar, PinnedLinksBar, StatusBanner
     │   ├── pages/                       # LandingPage, AuthPage, JoinRoomPage, RoomsPage,
     │   │                                # BoardPage, IssueDetailPage, ProfilePage
     │   ├── App.jsx                      # React Router routes wrapped in AuthProvider

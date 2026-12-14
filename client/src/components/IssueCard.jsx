@@ -16,12 +16,12 @@ const STATUS_DOTS = {
   Review: '#f59e0b',
   Done: '#10b981',
 };
-const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
-
-function nextPriority(current) {
-  const idx = PRIORITIES.indexOf(current || 'Medium');
-  return PRIORITIES[(idx + 1) % PRIORITIES.length];
-}
+const PRIORITIES = [
+  { value: 'Low', label: 'Low', dot: '#64748b' },
+  { value: 'Medium', label: 'Medium', dot: '#38bdf8' },
+  { value: 'High', label: 'High', dot: '#f59e0b' },
+  { value: 'Critical', label: 'Critical', dot: '#ef4444' },
+];
 
 export default function IssueCard({
   issue,
@@ -34,6 +34,7 @@ export default function IssueCard({
 }) {
   const [assignOpen, setAssignOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const [priorityOpen, setPriorityOpen] = useState(false);
   const [selectedBlockedBy, setSelectedBlockedBy] = useState(
     issue.blockedBy?.id || issue.blockedBy || ''
   );
@@ -47,16 +48,17 @@ export default function IssueCard({
   }, [issue.blockedBy, issue.blockerNote]);
 
   useEffect(() => {
-    if (!assignOpen && !blockOpen) return;
+    if (!assignOpen && !blockOpen && !priorityOpen) return;
     function handleOutside(e) {
       if (cardRef.current && !cardRef.current.contains(e.target)) {
         setAssignOpen(false);
         setBlockOpen(false);
+        setPriorityOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [assignOpen, blockOpen]);
+  }, [assignOpen, blockOpen, priorityOpen]);
 
   const currentIndex = STATUSES.indexOf(issue.status);
   const prevStatus = currentIndex > 0 ? STATUSES[currentIndex - 1] : null;
@@ -76,11 +78,6 @@ export default function IssueCard({
   const isDone = issue.status === 'Done';
   const prereqObj = issue.blockedBy && typeof issue.blockedBy === 'object' ? issue.blockedBy : null;
   const prereqChoices = allIssues.filter((item) => item.id !== issue.id && item.status !== 'Done');
-
-  function handleDragStart(e) {
-    e.dataTransfer.setData('text/plain', issue.id);
-    e.dataTransfer.effectAllowed = 'move';
-  }
 
   function handleToggleAssignee(memberId) {
     const idStr = String(memberId);
@@ -111,10 +108,8 @@ export default function IssueCard({
       className={`issue-card issue-card--priority-${prioritySlug} ${
         issue.blocked ? 'issue-card--blocked' : ''
       } ${isDone ? 'issue-card--done' : ''} ${
-        assignOpen || blockOpen ? 'issue-card--popover-open' : ''
+        assignOpen || blockOpen || priorityOpen ? 'issue-card--popover-open' : ''
       }`.trim()}
-      draggable
-      onDragStart={handleDragStart}
     >
       <div className="issue-card__top">
         <div className="issue-card__badges">
@@ -122,8 +117,13 @@ export default function IssueCard({
           <button
             type="button"
             className={`priority-pill priority-pill--${prioritySlug} priority-pill--btn`}
-            onClick={() => onPatchIssue?.(issue, { priority: nextPriority(issue.priority) })}
-            title="Click to cycle priority"
+            onClick={() => {
+              setAssignOpen(false);
+              setBlockOpen(false);
+              setPriorityOpen((prev) => !prev);
+            }}
+            title="Select priority"
+            aria-expanded={priorityOpen}
           >
             {issue.priority || 'Medium'}
           </button>
@@ -136,6 +136,7 @@ export default function IssueCard({
           title={isDone ? 'Done tasks cannot be blocked' : 'Set blocker or prerequisite task'}
           onClick={() => {
             setAssignOpen(false);
+            setPriorityOpen(false);
             setBlockOpen((prev) => !prev);
           }}
           aria-expanded={blockOpen}
@@ -143,6 +144,32 @@ export default function IssueCard({
           {issue.blocked ? 'Blocked' : 'Block'}
         </button>
       </div>
+
+      {priorityOpen && (
+        <div className="card-popover card-popover--priority" role="listbox" aria-label="Select priority">
+          <div className="card-popover__title">Priority</div>
+          {PRIORITIES.map((p) => {
+            const active = (issue.priority || 'Medium') === p.value;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={`card-popover__item ${active ? 'is-selected' : ''}`}
+                onClick={() => {
+                  onPatchIssue?.(issue, { priority: p.value });
+                  setPriorityOpen(false);
+                }}
+              >
+                <span className="dd-dot" style={{ background: p.dot }} />
+                <span>{p.label}</span>
+                {active && <span className="card-popover__check">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {blockOpen && !isDone && (
         <form className="card-popover card-popover--block" onSubmit={handleConfirmBlock}>
@@ -240,6 +267,7 @@ export default function IssueCard({
               className="assign-trigger"
               onClick={() => {
                 setBlockOpen(false);
+                setPriorityOpen(false);
                 setAssignOpen((prev) => !prev);
               }}
               title="Assign or unassign teammates"

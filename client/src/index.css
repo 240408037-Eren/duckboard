@@ -2819,6 +2819,14 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   left: auto;
 }
 
+.card-popover--priority {
+  top: 38px;
+  bottom: auto;
+  left: 10px;
+  right: auto;
+  width: 165px;
+}
+
 .stage-dots {
   display: flex;
   align-items: center;

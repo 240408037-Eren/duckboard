@@ -18,6 +18,11 @@ const checklistItemSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    priority: {
+      type: String,
+      enum: ['Low', 'Medium', 'High'],
+      default: 'Medium',
+    },
   },
   {
     toJSON: { transform: toJSONTransform },
@@ -55,9 +60,8 @@ const issueSchema = new mongoose.Schema(
     tag: {
       type: String,
       trim: true,
-      minLength: [1, 'Tag must be at least 1 character'],
       maxLength: [24, 'Tag must be at most 24 characters'],
-      default: 'Code',
+      default: '',
     },
     priority: {
       type: String,
@@ -77,6 +81,11 @@ const issueSchema = new mongoose.Schema(
       trim: true,
       maxLength: [140, 'Blocker note must be at most 140 characters'],
     },
+    blockedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Issue',
+      default: null,
+    },
     checklist: {
       type: [checklistItemSchema],
       default: [],
@@ -85,11 +94,12 @@ const issueSchema = new mongoose.Schema(
         message: 'An issue can have at most 10 checklist items',
       },
     },
-    assigneeId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null,
-    },
+    assignees: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

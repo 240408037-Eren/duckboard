@@ -10,7 +10,7 @@ export default function AuthPage({ mode = 'login' }) {
   const isRegister = mode === 'register';
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, setSession } = useAuth();
+  const { user, setSession, sessionExpired, clearSessionNotice } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -41,6 +41,7 @@ export default function AuthPage({ mode = 'login' }) {
         : { email: email.trim(), password };
 
       const data = await apiRequest(endpoint, { method: 'POST', body: payload });
+      clearSessionNotice?.();
       setSession(data.user, data.token);
       navigate(redirectTo, { replace: true });
     } catch (err) {
@@ -57,6 +58,12 @@ export default function AuthPage({ mode = 'login' }) {
         <span className="badge">DuckBoard</span>
       </div>
       <h1>{isRegister ? 'Create your DuckBoard account' : 'Log in to DuckBoard'}</h1>
+      {sessionExpired && !error && (
+        <StatusBanner
+          type="info"
+          message="Your session expired. Please log in again to continue."
+        />
+      )}
       {error && <StatusBanner type="error" message={error.message} details={error.details} />}
 
       <form onSubmit={handleSubmit} className="stack-form">

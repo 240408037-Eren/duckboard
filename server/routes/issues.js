@@ -19,8 +19,9 @@ const EDITABLE_ISSUE_FIELDS = [
   'priority',
   'blocked',
   'blockerNote',
+  'blockedBy',
   'checklist',
-  'assigneeId',
+  'assignees',
 ];
 
 async function findIssueAndRoom(issueId, { populateRoomMembers = false } = {}) {
@@ -56,7 +57,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     }
 
     await issue.populate([
-      { path: 'assigneeId', select: 'name email avatar' },
+      { path: 'assignees', select: 'name email avatar' },
+      { path: 'blockedBy', select: 'title status' },
       { path: 'createdBy', select: 'name email avatar' },
     ]);
 
@@ -96,19 +98,41 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
 
     const body = req.body || {};
 
-    if (Object.prototype.hasOwnProperty.call(body, 'assigneeId')) {
-      const nextAssignee = body.assigneeId;
-      if (nextAssignee === null || nextAssignee === '') {
-        issue.assigneeId = null;
-      } else if (!isRoomMember(room, nextAssignee)) {
-        return res.status(400).json({ error: 'Assignee must be a member of the room' });
+    if (Object.prototype.hasOwnProperty.call(body, 'assignees')) {
+      if (!Array.isArray(body.assignees)) {
+        return res.status(400).json({ error: 'assignees must be an array of user IDs' });
+      }
+      const uniqueIds = [...new Set(body.assignees.map((id) => String(id)).filter(Boolean))];
+      for (const id of uniqueIds) {
+        if (!isRoomMember(room, id)) {
+          return res.status(400).json({ error: 'All assignees must be members of the room' });
+        }
+      }
+      issue.assignees = uniqueIds;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'blockedBy')) {
+      const nextBlockedBy = body.blockedBy;
+      if (!nextBlockedBy) {
+        issue.blockedBy = null;
       } else {
-        issue.assigneeId = nextAssignee;
+        if (String(nextBlockedBy) === String(issue._id)) {
+          return res.status(400).json({ error: 'An issue cannot be blocked by itself' });
+        }
+        const prereq = await Issue.findOne({ _id: nextBlockedBy, roomId: issue.roomId });
+        if (!prereq) {
+          return res.status(400).json({ error: 'Blocking task must belong to the same room' });
+        }
+        if (prereq.status === 'Done') {
+          return res.status(400).json({ error: 'Cannot be blocked by a task that is already Done' });
+        }
+        issue.blockedBy = prereq._id;
+        issue.blocked = true;
       }
     }
 
     for (const field of EDITABLE_ISSUE_FIELDS) {
-      if (field === 'assigneeId') continue;
+      if (field === 'assignees' || field === 'blockedBy') continue;
       if (Object.prototype.hasOwnProperty.call(body, field)) {
         issue[field] = body[field];
       }
@@ -117,13 +141,26 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     if (issue.status === 'Done') {
       issue.blocked = false;
       issue.blockerNote = '';
+      issue.blockedBy = null;
     } else if (!issue.blocked) {
       issue.blockerNote = '';
+      issue.blockedBy = null;
     }
 
     await issue.save();
+
+    let unblockedCount = 0;
+    if (issue.status === 'Done') {
+      const unblockRes = await Issue.updateMany(
+        { roomId: issue.roomId, blockedBy: issue._id },
+        { $set: { blockedBy: null, blocked: false } }
+      );
+      unblockedCount = unblockRes.modifiedCount || 0;
+    }
+
     await issue.populate([
-      { path: 'assigneeId', select: 'name email avatar' },
+      { path: 'assignees', select: 'name email avatar' },
+      { path: 'blockedBy', select: 'title status' },
       { path: 'createdBy', select: 'name email avatar' },
     ]);
 
@@ -131,7 +168,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     const json = issue.toJSON();
     json.commentCount = commentCount;
 
-    return res.json({ issue: json });
+    return res.json({ issue: json, unblockedCount });
   } catch (err) {
     if (handleDbError(err, res)) return;
     return next(err);
@@ -152,8 +189,14 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
       return res.status(403).json({ error: 'Only the issue creator or room owner can delete this issue' });
     }
 
-    await Comment.deleteMany({ issueId: issue._id });
-    await Issue.deleteOne({ _id: issue._id });
+    await Promise.all([
+      Comment.deleteMany({ issueId: issue._id }),
+      Issue.updateMany(
+        { roomId: issue.roomId, blockedBy: issue._id },
+        { $set: { blockedBy: null, blocked: false } }
+      ),
+      Issue.deleteOne({ _id: issue._id }),
+    ]);
 
     return res.status(204).send();
   } catch (err) {

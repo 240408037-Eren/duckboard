@@ -30,7 +30,7 @@ async function seed() {
       name: 'Faruk Tonyalı',
       email: 'faruk@duckboard.dev',
       passwordHash,
-      avatar: 'cap',
+      avatar: 'bow',
     },
     {
       name: 'Ömer Asaf Gültekin',
@@ -43,6 +43,7 @@ async function seed() {
   const room = await Room.create({
     title: '48h Indie Game Jam',
     joinCode: 'DUCK-7421',
+    tags: ['Code', 'Art', 'Audio', 'Design', 'QA'],
     deadline: new Date(Date.now() + 36 * 60 * 60 * 1000),
     ownerId: eren._id,
     members: [eren._id, faruk._id, omer._id],
@@ -53,31 +54,32 @@ async function seed() {
     ],
   });
 
+  const physicsIssue = await Issue.create({
+    roomId: room._id,
+    title: 'Balance player jump physics',
+    description: 'Tune coyote time and jump buffer feel for keyboard controls.',
+    status: 'To Do',
+    tag: 'Design',
+    priority: 'Medium',
+    blocked: false,
+    assignees: [eren._id],
+    createdBy: eren._id,
+  });
+
   const issues = await Issue.create([
     {
       roomId: room._id,
-      title: 'Balance player jump physics',
-      description: 'Tune coyote time and jump buffer feel for keyboard controls.',
-      status: 'To Do',
-      tag: 'Design',
-      priority: 'Medium',
-      blocked: false,
-      assigneeId: eren._id,
-      createdBy: eren._id,
-    },
-    {
-      roomId: room._id,
       title: 'Draw 3 duckling idle sprites',
-      description: 'Export 64x64 transparent PNGs for shades, cap, and coffee ducks.',
+      description: 'Export 64x64 transparent PNGs for shades, bow, and coffee ducks.',
       status: 'To Do',
       tag: 'Art',
       priority: 'High',
       blocked: false,
       checklist: [
-        { text: 'Shades duck sprite', done: true },
-        { text: 'Cap & coffee sprites', done: false },
+        { text: 'Shades duck sprite', done: true, priority: 'High' },
+        { text: 'Bow & coffee sprites', done: false, priority: 'Medium' },
       ],
-      assigneeId: faruk._id,
+      assignees: [faruk._id, omer._id],
       createdBy: faruk._id,
     },
     {
@@ -88,8 +90,9 @@ async function seed() {
       tag: 'Code',
       priority: 'Critical',
       blocked: true,
+      blockedBy: physicsIssue._id,
       blockerNote: 'Waiting on fixed timestep delta in physics loop',
-      assigneeId: faruk._id,
+      assignees: [faruk._id, eren._id],
       createdBy: omer._id,
     },
     {
@@ -100,7 +103,7 @@ async function seed() {
       tag: 'Audio',
       priority: 'Low',
       blocked: false,
-      assigneeId: omer._id,
+      assignees: [omer._id],
       createdBy: eren._id,
     },
     {
@@ -111,7 +114,7 @@ async function seed() {
       tag: 'QA',
       priority: 'High',
       blocked: false,
-      assigneeId: eren._id,
+      assignees: [eren._id],
       createdBy: eren._id,
     },
     {
@@ -122,31 +125,33 @@ async function seed() {
       tag: 'Code',
       priority: 'Medium',
       blocked: false,
-      assigneeId: omer._id,
+      assignees: [omer._id],
       createdBy: eren._id,
     },
   ]);
 
+  const allIssues = [physicsIssue, ...issues];
+
   await Comment.create([
     {
-      issueId: issues[2]._id,
+      issueId: allIssues[2]._id,
       authorId: omer._id,
       text: 'Blocked until we lock the fixed timestep delta in the physics loop.',
     },
     {
-      issueId: issues[2]._id,
+      issueId: allIssues[2]._id,
       authorId: faruk._id,
       text: 'Reproduced on level 2 — testing swept AABB check next.',
     },
     {
-      issueId: issues[4]._id,
+      issueId: allIssues[4]._id,
       authorId: eren._id,
       text: 'Verified AbortController cleanup and 401 redirect flow.',
     },
   ]);
 
   console.log(
-    `Seeded 3 users, 1 room (${room.joinCode}), ${issues.length} issues, and 3 comments.`
+    `Seeded 3 users, 1 room (${room.joinCode}), ${allIssues.length} issues, and 3 comments.`
   );
   await mongoose.disconnect();
 }

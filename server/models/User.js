@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { toJSONTransform } from './toJSON.js';
 
-export const DUCK_AVATARS = ['shades', 'cap', 'beanie', 'coffee'];
+export const DUCK_AVATARS = ['shades', 'bow', 'cap', 'beanie', 'coffee'];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

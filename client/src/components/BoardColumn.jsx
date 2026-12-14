@@ -6,11 +6,13 @@ import { DoneDuckBadge } from './DuckAvatar.jsx';
 export default function BoardColumn({
   status,
   issues,
-  tags,
+  allIssues = [],
+  tags = [],
+  members = [],
+  currentUserId = '',
   onQuickAdd,
   onMoveIssue,
-  onToggleBlocked,
-  onClaimIssue,
+  onPatchIssue,
   onSelectIssue,
   isMobileHidden = false,
 }) {
@@ -58,7 +60,9 @@ export default function BoardColumn({
         )}
       </header>
 
-      {status === 'To Do' && <QuickAddForm tags={tags} onAdd={onQuickAdd} />}
+      {status === 'To Do' && (
+        <QuickAddForm tags={tags} members={members} onAdd={onQuickAdd} />
+      )}
 
       <div className="board-column__list">
         {issues.length === 0 ? (
@@ -68,9 +72,11 @@ export default function BoardColumn({
             <IssueCard
               key={issue.id}
               issue={issue}
+              allIssues={allIssues}
+              members={members}
+              currentUserId={currentUserId}
               onMove={onMoveIssue}
-              onToggleBlocked={onToggleBlocked}
-              onClaim={onClaimIssue}
+              onPatchIssue={onPatchIssue}
               onSelectIssue={onSelectIssue}
             />
           ))

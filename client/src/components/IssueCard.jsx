@@ -1,9 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import DuckAvatar from './DuckAvatar.jsx';
 
 const STATUSES = ['To Do', 'In Progress', 'Review', 'Done'];
+const SHORT_STATUS = {
+  'To Do': 'To Do',
+  'In Progress': 'Doing',
+  Review: 'Review',
+  Done: 'Done',
+};
+const STATUS_DOTS = {
+  'To Do': '#9aa7bd',
+  'In Progress': '#38bdf8',
+  Review: '#f59e0b',
+  Done: '#10b981',
+};
+const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 
-export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onSelectIssue }) {
+function nextPriority(current) {
+  const idx = PRIORITIES.indexOf(current || 'Medium');
+  return PRIORITIES[(idx + 1) % PRIORITIES.length];
+}
+
+export default function IssueCard({
+  issue,
+  allIssues = [],
+  members = [],
+  currentUserId = '',
+  onMove,
+  onPatchIssue,
+  onSelectIssue,
+}) {
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [selectedBlockedBy, setSelectedBlockedBy] = useState(
+    issue.blockedBy?.id || issue.blockedBy || ''
+  );
+  const [blockNoteInput, setBlockNoteInput] = useState(issue.blockerNote || '');
+
+  const cardRef = useRef(null);
+
+  useEffect(() => {
+    setSelectedBlockedBy(issue.blockedBy?.id || issue.blockedBy || '');
+    setBlockNoteInput(issue.blockerNote || '');
+  }, [issue.blockedBy, issue.blockerNote]);
+
+  useEffect(() => {
+    if (!assignOpen && !blockOpen) return;
+    function handleOutside(e) {
+      if (cardRef.current && !cardRef.current.contains(e.target)) {
+        setAssignOpen(false);
+        setBlockOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [assignOpen, blockOpen]);
+
   const currentIndex = STATUSES.indexOf(issue.status);
   const prevStatus = currentIndex > 0 ? STATUSES[currentIndex - 1] : null;
   const nextStatus =
@@ -11,21 +64,49 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onS
       ? STATUSES[currentIndex + 1]
       : null;
 
-  const tagSlug = (issue.tag || 'Code').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const tagSlug = issue.tag ? issue.tag.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
   const prioritySlug = (issue.priority || 'Medium').toLowerCase();
-  const assignee =
-    issue.assigneeId && typeof issue.assigneeId === 'object' ? issue.assigneeId : null;
+  const assignees = Array.isArray(issue.assignees)
+    ? issue.assignees.filter((a) => a && typeof a === 'object')
+    : [];
+  const assigneeIds = assignees.map((a) => String(a.id));
   const checklist = Array.isArray(issue.checklist) ? issue.checklist : [];
   const checklistDone = checklist.filter((item) => item.done).length;
   const isDone = issue.status === 'Done';
+  const prereqObj = issue.blockedBy && typeof issue.blockedBy === 'object' ? issue.blockedBy : null;
+  const prereqChoices = allIssues.filter((item) => item.id !== issue.id && item.status !== 'Done');
 
   function handleDragStart(e) {
     e.dataTransfer.setData('text/plain', issue.id);
     e.dataTransfer.effectAllowed = 'move';
   }
 
+  function handleToggleAssignee(memberId) {
+    const idStr = String(memberId);
+    const nextIds = assigneeIds.includes(idStr)
+      ? assigneeIds.filter((id) => id !== idStr)
+      : [...assigneeIds, idStr];
+    onPatchIssue?.(issue, { assignees: nextIds });
+  }
+
+  function handleConfirmBlock(e) {
+    e.preventDefault();
+    onPatchIssue?.(issue, {
+      blocked: true,
+      blockedBy: selectedBlockedBy || null,
+      blockerNote: blockNoteInput.trim(),
+    });
+    setBlockOpen(false);
+  }
+
+  function handleUnblock() {
+    onPatchIssue?.(issue, { blocked: false, blockedBy: null, blockerNote: '' });
+    setBlockOpen(false);
+  }
+
   return (
     <article
+      ref={cardRef}
       className={`issue-card issue-card--priority-${prioritySlug} ${
         issue.blocked ? 'issue-card--blocked' : ''
       } ${isDone ? 'issue-card--done' : ''}`.trim()}
@@ -34,22 +115,74 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onS
     >
       <div className="issue-card__top">
         <div className="issue-card__badges">
-          <span className={`tag-pill tag-pill--${tagSlug}`}>{issue.tag || 'Code'}</span>
-          <span className={`priority-pill priority-pill--${prioritySlug}`}>
+          {issue.tag && <span className={`tag-pill tag-pill--${tagSlug}`}>{issue.tag}</span>}
+          <button
+            type="button"
+            className={`priority-pill priority-pill--${prioritySlug} priority-pill--btn`}
+            onClick={() => onPatchIssue?.(issue, { priority: nextPriority(issue.priority) })}
+            title="Click to cycle priority"
+          >
             {issue.priority || 'Medium'}
-          </span>
+          </button>
         </div>
+
         <button
           type="button"
           className={`blocked-toggle ${issue.blocked ? 'is-blocked' : ''}`}
           disabled={isDone}
-          title={isDone ? 'Done tasks cannot be blocked' : 'Toggle blocked status'}
-          onClick={() => onToggleBlocked(issue)}
-          aria-pressed={Boolean(issue.blocked)}
+          title={isDone ? 'Done tasks cannot be blocked' : 'Set blocker or prerequisite task'}
+          onClick={() => {
+            setAssignOpen(false);
+            setBlockOpen((prev) => !prev);
+          }}
+          aria-expanded={blockOpen}
         >
           {issue.blocked ? 'Blocked' : 'Block'}
         </button>
       </div>
+
+      {blockOpen && !isDone && (
+        <form className="card-popover card-popover--block" onSubmit={handleConfirmBlock}>
+          <div className="card-popover__title">
+            {issue.blocked ? 'Edit Blocker' : 'What does this wait on?'}
+          </div>
+          {prereqChoices.length > 0 && (
+            <label className="field">
+              <span className="field__label">Opens after task</span>
+              <select
+                className="select select--compact"
+                value={selectedBlockedBy}
+                onChange={(e) => setSelectedBlockedBy(e.target.value)}
+              >
+                <option value="">None (manual note)</option>
+                {prereqChoices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <input
+            type="text"
+            className="input"
+            placeholder="Optional blocker note..."
+            value={blockNoteInput}
+            maxLength={140}
+            onChange={(e) => setBlockNoteInput(e.target.value)}
+          />
+          <div className="card-popover__actions">
+            <button type="submit" className="btn btn--primary">
+              Save Block
+            </button>
+            {issue.blocked && (
+              <button type="button" className="btn" onClick={handleUnblock}>
+                Unblock
+              </button>
+            )}
+          </div>
+        </form>
+      )}
 
       <h3 className="issue-card__title">
         <Link
@@ -65,8 +198,20 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onS
         </Link>
       </h3>
 
-      {issue.blocked && issue.blockerNote && (
-        <p className="issue-card__blocker-note">{issue.blockerNote}</p>
+      {issue.blocked && (prereqObj || issue.blockerNote) && (
+        <div className="issue-card__blocker-box">
+          {prereqObj && (
+            <button
+              type="button"
+              className="issue-card__prereq-link"
+              onClick={() => onSelectIssue?.({ id: prereqObj.id })}
+              title="Open prerequisite task"
+            >
+              After: {prereqObj.title}
+            </button>
+          )}
+          {issue.blockerNote && <p className="issue-card__blocker-note">{issue.blockerNote}</p>}
+        </div>
       )}
 
       {(checklist.length > 0 || (issue.commentCount ?? 0) > 0) && (
@@ -86,49 +231,104 @@ export default function IssueCard({ issue, onMove, onToggleBlocked, onClaim, onS
 
       <div className="issue-card__footer">
         <div className="issue-card__assignee">
-          {assignee ? (
-            <DuckAvatar avatar={assignee.avatar} name={assignee.name} />
-          ) : (
-            <div className="issue-card__unassigned-row">
-              <span className="issue-card__unassigned">Unassigned</span>
-              {onClaim && (
-                <button
-                  type="button"
-                  className="btn-claim"
-                  onClick={() => onClaim(issue)}
-                >
-                  Claim
-                </button>
-              )}
+          <button
+            type="button"
+            className="assign-trigger"
+            onClick={() => {
+              setBlockOpen(false);
+              setAssignOpen((prev) => !prev);
+            }}
+            title="Assign or unassign teammates"
+            aria-expanded={assignOpen}
+          >
+            {assignees.length > 0 ? (
+              <span className="avatar-stack">
+                {assignees.slice(0, 3).map((a) => (
+                  <span key={a.id} className="avatar-stack__item">
+                    <DuckAvatar variant={a.avatar} size={22} label={a.name} />
+                  </span>
+                ))}
+                {assignees.length > 3 && (
+                  <span className="avatar-stack__more">+{assignees.length - 3}</span>
+                )}
+              </span>
+            ) : (
+              <span className="assign-trigger__empty">+ Assign</span>
+            )}
+          </button>
+
+          {assignOpen && (
+            <div className="card-popover card-popover--left" role="dialog" aria-label="Assign teammates">
+              <div className="card-popover__head">
+                <span className="card-popover__title">Assignees</span>
+                {assigneeIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => onPatchIssue?.(issue, { assignees: [] })}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              {members.map((m) => {
+                const isMe = currentUserId && String(m.id) === String(currentUserId);
+                const checked = assigneeIds.includes(String(m.id));
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`card-popover__item ${checked ? 'is-selected' : ''}`}
+                    onClick={() => handleToggleAssignee(m.id)}
+                  >
+                    <DuckAvatar variant={m.avatar} size={18} label={m.name} />
+                    <span>{isMe ? `${m.name} (You)` : m.name}</span>
+                    {checked && <span className="card-popover__check">✓</span>}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
         <div className="issue-card__moves">
-          <button
-            type="button"
-            className="btn-move"
-            disabled={!prevStatus}
-            onClick={() => prevStatus && onMove(issue, prevStatus)}
-            aria-label={`Move ${issue.title} to ${prevStatus || 'previous column'}`}
-            title={prevStatus ? `Move to ${prevStatus}` : 'At first column'}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="btn-move"
-            disabled={!nextStatus}
-            onClick={() => nextStatus && onMove(issue, nextStatus)}
-            aria-label={`Move ${issue.title} to ${nextStatus || 'next column'}`}
-            title={nextStatus ? `Move to ${nextStatus}` : 'At last column'}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <div className="stage-dots" role="group" aria-label="Jump to stage">
+            {STATUSES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`stage-dot ${issue.status === st ? 'is-current' : ''}`}
+                style={{ '--dot-color': STATUS_DOTS[st] }}
+                title={`Move to ${st}`}
+                aria-label={`Move to ${st}`}
+                onClick={() => issue.status !== st && onMove(issue, st)}
+              />
+            ))}
+          </div>
+
+          {prevStatus && (
+            <button
+              type="button"
+              className="btn-move"
+              onClick={() => onMove(issue, prevStatus)}
+              title={`Back to ${prevStatus}`}
+              aria-label={`Move ${issue.title} back to ${prevStatus}`}
+            >
+              ←
+            </button>
+          )}
+          {nextStatus && (
+            <button
+              type="button"
+              className="btn-move btn-move--next"
+              onClick={() => onMove(issue, nextStatus)}
+              title={`Move to ${nextStatus}`}
+              aria-label={`Move ${issue.title} to ${nextStatus}`}
+            >
+              <span className="dd-dot" style={{ background: STATUS_DOTS[nextStatus] }} />
+              <span>{SHORT_STATUS[nextStatus]} →</span>
+            </button>
+          )}
         </div>
       </div>
     </article>

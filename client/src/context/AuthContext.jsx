@@ -68,7 +68,7 @@ export function AuthProvider({ children }) {
         if (err.name === 'AbortError') return;
         if (err.status === 401) {
           localStorage.removeItem(TOKEN_KEY);
-          dispatch({ type: 'AUTH_LOGOUT' });
+          dispatch({ type: 'AUTH_LOGOUT', payload: { expired: true } });
         } else {
           dispatch({ type: 'AUTH_STOP_LOADING' });
         }

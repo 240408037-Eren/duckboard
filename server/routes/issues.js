@@ -62,13 +62,19 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       { path: 'createdBy', select: 'name email avatar' },
     ]);
 
-    const comments = await Comment.find({ issueId: issue._id })
-      .sort({ createdAt: 1 })
-      .populate('authorId', 'name email avatar');
+    const [comments, roomIssues] = await Promise.all([
+      Comment.find({ issueId: issue._id })
+        .sort({ createdAt: 1 })
+        .populate('authorId', 'name email avatar'),
+      Issue.find({ roomId: room._id })
+        .select('title status')
+        .sort({ createdAt: -1 }),
+    ]);
 
     return res.json({
       issue,
       comments,
+      roomIssues,
       room: {
         id: room.id,
         title: room.title,
@@ -126,6 +132,21 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         if (prereq.status === 'Done') {
           return res.status(400).json({ error: 'Cannot be blocked by a task that is already Done' });
         }
+
+        // walk dependency chain to prevent circular A -> B -> A cycles
+        const visited = new Set([String(issue._id)]);
+        let cursor = prereq;
+        let hops = 0;
+        while (cursor && cursor.blockedBy && hops < 25) {
+          const nextId = String(cursor.blockedBy);
+          if (visited.has(nextId)) {
+            return res.status(400).json({ error: 'Circular blocker dependency is not allowed' });
+          }
+          visited.add(nextId);
+          cursor = await Issue.findById(nextId).select('blockedBy');
+          hops += 1;
+        }
+
         issue.blockedBy = prereq._id;
         issue.blocked = true;
       }
@@ -153,7 +174,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     if (issue.status === 'Done') {
       const unblockRes = await Issue.updateMany(
         { roomId: issue.roomId, blockedBy: issue._id },
-        { $set: { blockedBy: null, blocked: false } }
+        { $set: { blockedBy: null, blocked: false, blockerNote: '' } }
       );
       unblockedCount = unblockRes.modifiedCount || 0;
     }
@@ -193,7 +214,7 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
       Comment.deleteMany({ issueId: issue._id }),
       Issue.updateMany(
         { roomId: issue.roomId, blockedBy: issue._id },
-        { $set: { blockedBy: null, blocked: false } }
+        { $set: { blockedBy: null, blocked: false, blockerNote: '' } }
       ),
       Issue.deleteOne({ _id: issue._id }),
     ]);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import IssueEditor from './IssueEditor.jsx';
 
@@ -12,6 +12,14 @@ export default function IssueDrawer({
   onIssueDeleted,
 }) {
   const [headerTitle, setHeaderTitle] = useState('Issue Details');
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
 
   return (
     <div

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import DuckAvatar from './DuckAvatar.jsx';
+import DropdownMenu from './DropdownMenu.jsx';
 
 const STATUSES = ['To Do', 'In Progress', 'Review', 'Done'];
 const SHORT_STATUS = {
@@ -109,7 +110,9 @@ export default function IssueCard({
       ref={cardRef}
       className={`issue-card issue-card--priority-${prioritySlug} ${
         issue.blocked ? 'issue-card--blocked' : ''
-      } ${isDone ? 'issue-card--done' : ''}`.trim()}
+      } ${isDone ? 'issue-card--done' : ''} ${
+        assignOpen || blockOpen ? 'issue-card--popover-open' : ''
+      }`.trim()}
       draggable
       onDragStart={handleDragStart}
     >
@@ -147,21 +150,21 @@ export default function IssueCard({
             {issue.blocked ? 'Edit Blocker' : 'What does this wait on?'}
           </div>
           {prereqChoices.length > 0 && (
-            <label className="field">
+            <div className="field">
               <span className="field__label">Opens after task</span>
-              <select
-                className="select select--compact"
+              <DropdownMenu
                 value={selectedBlockedBy}
-                onChange={(e) => setSelectedBlockedBy(e.target.value)}
-              >
-                <option value="">None (manual note)</option>
-                {prereqChoices.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setSelectedBlockedBy}
+                options={[
+                  { value: '', label: 'None (manual note)' },
+                  ...prereqChoices.map((p) => ({
+                    value: p.id,
+                    label: p.title,
+                    dot: STATUS_DOTS[p.status],
+                  })),
+                ]}
+              />
+            </div>
           )}
           <input
             type="text"
@@ -230,105 +233,107 @@ export default function IssueCard({
       )}
 
       <div className="issue-card__footer">
-        <div className="issue-card__assignee">
-          <button
-            type="button"
-            className="assign-trigger"
-            onClick={() => {
-              setBlockOpen(false);
-              setAssignOpen((prev) => !prev);
-            }}
-            title="Assign or unassign teammates"
-            aria-expanded={assignOpen}
-          >
-            {assignees.length > 0 ? (
-              <span className="avatar-stack">
-                {assignees.slice(0, 3).map((a) => (
-                  <span key={a.id} className="avatar-stack__item">
-                    <DuckAvatar variant={a.avatar} size={22} label={a.name} />
-                  </span>
-                ))}
-                {assignees.length > 3 && (
-                  <span className="avatar-stack__more">+{assignees.length - 3}</span>
-                )}
-              </span>
-            ) : (
-              <span className="assign-trigger__empty">+ Assign</span>
-            )}
-          </button>
+        <div className="issue-card__footer-row">
+          <div className="issue-card__assignee">
+            <button
+              type="button"
+              className="assign-trigger"
+              onClick={() => {
+                setBlockOpen(false);
+                setAssignOpen((prev) => !prev);
+              }}
+              title="Assign or unassign teammates"
+              aria-expanded={assignOpen}
+            >
+              {assignees.length > 0 ? (
+                <span className="avatar-stack">
+                  {assignees.slice(0, 3).map((a) => (
+                    <span key={a.id} className="avatar-stack__item">
+                      <DuckAvatar variant={a.avatar} size={22} label={a.name} />
+                    </span>
+                  ))}
+                  {assignees.length > 3 && (
+                    <span className="avatar-stack__more">+{assignees.length - 3}</span>
+                  )}
+                </span>
+              ) : (
+                <span className="assign-trigger__empty">+ Assign</span>
+              )}
+            </button>
 
-          {assignOpen && (
-            <div className="card-popover card-popover--left" role="dialog" aria-label="Assign teammates">
-              <div className="card-popover__head">
-                <span className="card-popover__title">Assignees</span>
-                {assigneeIds.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => onPatchIssue?.(issue, { assignees: [] })}
-                  >
-                    Clear
-                  </button>
-                )}
+            {assignOpen && (
+              <div className="card-popover card-popover--left" role="dialog" aria-label="Assign teammates">
+                <div className="card-popover__head">
+                  <span className="card-popover__title">Assignees</span>
+                  {assigneeIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => onPatchIssue?.(issue, { assignees: [] })}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {members.map((m) => {
+                  const isMe = currentUserId && String(m.id) === String(currentUserId);
+                  const checked = assigneeIds.includes(String(m.id));
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`card-popover__item ${checked ? 'is-selected' : ''}`}
+                      onClick={() => handleToggleAssignee(m.id)}
+                    >
+                      <DuckAvatar variant={m.avatar} size={18} label={m.name} />
+                      <span>{isMe ? `${m.name} (You)` : m.name}</span>
+                      {checked && <span className="card-popover__check">✓</span>}
+                    </button>
+                  );
+                })}
               </div>
-              {members.map((m) => {
-                const isMe = currentUserId && String(m.id) === String(currentUserId);
-                const checked = assigneeIds.includes(String(m.id));
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className={`card-popover__item ${checked ? 'is-selected' : ''}`}
-                    onClick={() => handleToggleAssignee(m.id)}
-                  >
-                    <DuckAvatar variant={m.avatar} size={18} label={m.name} />
-                    <span>{isMe ? `${m.name} (You)` : m.name}</span>
-                    {checked && <span className="card-popover__check">✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="issue-card__moves">
-          <div className="stage-dots" role="group" aria-label="Jump to stage">
-            {STATUSES.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`stage-dot ${issue.status === st ? 'is-current' : ''}`}
-                style={{ '--dot-color': STATUS_DOTS[st] }}
-                title={`Move to ${st}`}
-                aria-label={`Move to ${st}`}
-                onClick={() => issue.status !== st && onMove(issue, st)}
-              />
-            ))}
+            )}
           </div>
 
-          {prevStatus && (
+          <div className="issue-card__moves">
+            {prevStatus && (
+              <button
+                type="button"
+                className="btn-move"
+                onClick={() => onMove(issue, prevStatus)}
+                title={`Back to ${prevStatus}`}
+                aria-label={`Move ${issue.title} back to ${prevStatus}`}
+              >
+                ←
+              </button>
+            )}
+            {nextStatus && (
+              <button
+                type="button"
+                className="btn-move btn-move--next"
+                onClick={() => onMove(issue, nextStatus)}
+                title={`Move to ${nextStatus}`}
+                aria-label={`Move ${issue.title} to ${nextStatus}`}
+              >
+                <span className="dd-dot" style={{ background: STATUS_DOTS[nextStatus] }} />
+                <span>{SHORT_STATUS[nextStatus]} →</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="stage-dots" role="group" aria-label="Jump to stage">
+          {STATUSES.map((st) => (
             <button
+              key={st}
               type="button"
-              className="btn-move"
-              onClick={() => onMove(issue, prevStatus)}
-              title={`Back to ${prevStatus}`}
-              aria-label={`Move ${issue.title} back to ${prevStatus}`}
-            >
-              ←
-            </button>
-          )}
-          {nextStatus && (
-            <button
-              type="button"
-              className="btn-move btn-move--next"
-              onClick={() => onMove(issue, nextStatus)}
-              title={`Move to ${nextStatus}`}
-              aria-label={`Move ${issue.title} to ${nextStatus}`}
-            >
-              <span className="dd-dot" style={{ background: STATUS_DOTS[nextStatus] }} />
-              <span>{SHORT_STATUS[nextStatus]} →</span>
-            </button>
-          )}
+              className={`stage-dot ${issue.status === st ? 'is-current' : ''}`}
+              style={{ '--dot-color': STATUS_DOTS[st] }}
+              title={`Move to ${st}`}
+              aria-label={`Move to ${st}`}
+              onClick={() => issue.status !== st && onMove(issue, st)}
+            />
+          ))}
         </div>
       </div>
     </article>

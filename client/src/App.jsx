@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import Navbar from './components/Navbar.jsx';
+import Sidebar from './components/Sidebar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
@@ -64,11 +65,30 @@ function AppLayout() {
         <Route
           path="*"
           element={
-            <main className="app-shell">
-              <h1>Page not found</h1>
-              <p className="navbar__subtitle">The page you requested does not exist.</p>
-              <Link to="/" className="btn btn--primary">Back to DuckBoard</Link>
-            </main>
+            user ? (
+              <div className="workspace-layout">
+                <div className="workspace-body">
+                  <Sidebar />
+                  <main className="workspace-main">
+                    <div className="panel">
+                      <h1>Page not found</h1>
+                      <p className="muted-text">The page you requested does not exist.</p>
+                      <Link to="/rooms" className="btn btn--primary" style={{ marginTop: 12 }}>
+                        Back to My Rooms
+                      </Link>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            ) : (
+              <main className="app-shell">
+                <h1>Page not found</h1>
+                <p className="muted-text">The page you requested does not exist.</p>
+                <Link to="/" className="btn btn--primary" style={{ marginTop: 12 }}>
+                  Back to DuckBoard
+                </Link>
+              </main>
+            )
           }
         />
       </Routes>

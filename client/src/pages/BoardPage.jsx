@@ -9,9 +9,16 @@ import FilterBar from '../components/FilterBar.jsx';
 import BoardColumn from '../components/BoardColumn.jsx';
 import PinnedLinksBar from '../components/PinnedLinksBar.jsx';
 import DeadlinePicker from '../components/DeadlinePicker.jsx';
+import QuickAddForm from '../components/QuickAddForm.jsx';
 import IssueDrawer from '../components/IssueDrawer.jsx';
 
 const COLUMNS = ['To Do', 'In Progress', 'Review', 'Done'];
+const MOBILE_TAB_LABELS = {
+  'To Do': 'To Do',
+  'In Progress': 'Doing',
+  Review: 'Review',
+  Done: 'Done',
+};
 
 function formatCountdown(deadline, nowMs) {
   if (!deadline) return 'No deadline';
@@ -56,11 +63,13 @@ export default function BoardPage() {
   const resetFilters = useBoardStore((s) => s.resetFilters);
 
   const [room, setRoom] = useState(null);
+  const [roomError, setRoomError] = useState('');
   const [issues, setIssues] = useState([]);
   const [roomStats, setRoomStats] = useState({ total: 0, done: 0, blocked: 0 });
   const [loading, setLoading] = useState(true);
   const [drawerIssueId, setDrawerIssueId] = useState(null);
   const [mobileCol, setMobileCol] = useState('To Do');
+  const [mobileAddOpen, setMobileAddOpen] = useState(false);
   const [error, setError] = useState('');
   const [errorDetails, setErrorDetails] = useState([]);
   const [notice, setNotice] = useState('');
@@ -105,16 +114,20 @@ export default function BoardPage() {
         const data = await apiRequest(`/api/rooms/${id}`, { signal });
         const loadedRoom = data?.room || null;
         setRoom(loadedRoom);
-        setEditTitle(loadedRoom?.title || '');
-        setEditDeadline(loadedRoom?.deadline || '');
+        setRoomError('');
+        if (!settingsOpen) {
+          setEditTitle(loadedRoom?.title || '');
+          setEditDeadline(loadedRoom?.deadline || '');
+        }
       } catch (err) {
         if (err.name !== 'AbortError') {
+          setRoomError(err.message || 'Failed to load room');
           setError(err.message || 'Failed to load room');
           setErrorDetails(err.details || []);
         }
       }
     },
-    [id]
+    [id, settingsOpen]
   );
 
   useEffect(() => {
@@ -473,6 +486,22 @@ export default function BoardPage() {
   const progressPct =
     roomStats.total > 0 ? Math.round((roomStats.done / roomStats.total) * 100) : 0;
 
+  if (!room && roomError) {
+    return (
+      <div className="workspace-layout">
+        <div className="workspace-body">
+          <Sidebar />
+          <main className="workspace-main">
+            <StatusBanner type="error" message={roomError} />
+            <button type="button" className="btn btn--primary" onClick={() => navigate('/rooms')}>
+              Back to My Rooms
+            </button>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="workspace-layout">
       <div className="workspace-body">
@@ -518,7 +547,16 @@ export default function BoardPage() {
                   <button
                     type="button"
                     className="btn"
-                    onClick={() => setSettingsOpen((prev) => !prev)}
+                    onClick={() => {
+                      setSettingsOpen((prev) => {
+                        const next = !prev;
+                        if (next && room) {
+                          setEditTitle(room.title || '');
+                          setEditDeadline(room.deadline || '');
+                        }
+                        return next;
+                      });
+                    }}
                   >
                     {settingsOpen ? 'Close Settings' : 'Settings'}
                   </button>
@@ -631,23 +669,46 @@ export default function BoardPage() {
           )}
 
           {!loading && (
-            <div className="mobile-col-tabs" role="tablist" aria-label="Board columns">
-              {COLUMNS.map((status) => {
-                const count = issues.filter((item) => item.status === status).length;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    role="tab"
-                    aria-selected={mobileCol === status}
-                    className={`mobile-col-tab ${mobileCol === status ? 'is-active' : ''}`}
-                    onClick={() => setMobileCol(status)}
-                  >
-                    <span>{status}</span>
-                    <span>({count})</span>
-                  </button>
-                );
-              })}
+            <div className="mobile-board-bar">
+              <div className="mobile-col-tabs" role="tablist" aria-label="Board columns">
+                {COLUMNS.map((status) => {
+                  const count = issues.filter((item) => item.status === status).length;
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      role="tab"
+                      aria-selected={mobileCol === status}
+                      className={`mobile-col-tab ${mobileCol === status ? 'is-active' : ''}`}
+                      onClick={() => setMobileCol(status)}
+                    >
+                      <span>{MOBILE_TAB_LABELS[status]}</span>
+                      <span>({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {mobileCol !== 'To Do' && (
+                <button
+                  type="button"
+                  className="btn btn--primary mobile-quick-add-btn"
+                  onClick={() => setMobileAddOpen((prev) => !prev)}
+                >
+                  {mobileAddOpen ? 'Close' : '+ Task'}
+                </button>
+              )}
+              {mobileAddOpen && mobileCol !== 'To Do' && (
+                <div className="panel mobile-quick-add-sheet">
+                  <QuickAddForm
+                    tags={roomTags}
+                    members={members}
+                    onAdd={async (payload) => {
+                      await handleQuickAdd(payload);
+                      setMobileAddOpen(false);
+                    }}
+                  />
+                </div>
+              )}
             </div>
           )}
 

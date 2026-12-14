@@ -39,6 +39,7 @@ export default function FilterBar({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [newTag, setNewTag] = useState('');
+  const [tagError, setTagError] = useState('');
   const [savingTag, setSavingTag] = useState(false);
   const menuRef = useRef(null);
 
@@ -67,8 +68,21 @@ export default function FilterBar({
 
   async function handleAddTag(e) {
     e.preventDefault();
+    setTagError('');
     const clean = newTag.trim();
-    if (!clean || !onAddTag || savingTag) return;
+    if (!clean) {
+      setTagError('Enter a tag name.');
+      return;
+    }
+    if (clean.length > 24) {
+      setTagError('Tag must be at most 24 characters.');
+      return;
+    }
+    if (tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setTagError(`"${clean}" already exists.`);
+      return;
+    }
+    if (!onAddTag || savingTag) return;
     setSavingTag(true);
     try {
       await onAddTag(clean);
@@ -251,21 +265,25 @@ export default function FilterBar({
                   <input
                     type="text"
                     className="input filter-bar__tag-input"
-                    placeholder="Add tag..."
+                    placeholder="Add tag (max 24)..."
                     value={newTag}
-                    maxLength={24}
-                    onChange={(e) => setNewTag(e.target.value)}
+                    maxLength={25}
+                    onChange={(e) => {
+                      setNewTag(e.target.value);
+                      if (tagError) setTagError('');
+                    }}
                     aria-label="New custom tag"
                   />
                   <button
                     type="submit"
                     className="btn"
-                    disabled={!newTag.trim() || savingTag}
+                    disabled={savingTag}
                   >
                     {savingTag ? '...' : 'Add'}
                   </button>
                 </form>
               )}
+              {tagError && <p className="filter-popover__error">{tagError}</p>}
             </div>
           </div>
         )}

@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const PRESETS = [
-  { label: 'None', hours: 0 },
-  { label: '+24h', hours: 24 },
-  { label: '+48h', hours: 48 },
-  { label: '+72h', hours: 72 },
-  { label: '+1 week', hours: 168 },
+  { id: 'none', label: 'None', hours: 0 },
+  { id: '24h', label: '+24h', hours: 24 },
+  { id: '48h', label: '+48h', hours: 48 },
+  { id: '72h', label: '+72h', hours: 72 },
+  { id: '168h', label: '+1 week', hours: 168 },
 ];
 
 function toDateAndTime(isoValue) {
@@ -27,20 +27,29 @@ function formatPreview(isoValue) {
 }
 
 export default function DeadlinePicker({ value, onChange }) {
-  const [showCustom, setShowCustom] = useState(false);
+  const [mode, setMode] = useState(value ? 'custom' : 'none');
   const { date, time } = toDateAndTime(value);
 
-  function applyPreset(hours) {
-    if (hours === 0) {
+  useEffect(() => {
+    if (!value && mode !== 'custom') {
+      setMode('none');
+    } else if (value && mode === 'none') {
+      setMode('custom');
+    }
+  }, [value, mode]);
+
+  function applyPreset(preset) {
+    setMode(preset.id);
+    if (preset.hours === 0) {
       onChange('');
-      setShowCustom(false);
       return;
     }
-    const target = new Date(Date.now() + hours * 60 * 60 * 1000);
+    const target = new Date(Date.now() + preset.hours * 60 * 60 * 1000);
     onChange(target.toISOString());
   }
 
   function handleCustomChange(nextDate, nextTime) {
+    setMode('custom');
     if (!nextDate) {
       onChange('');
       return;
@@ -55,29 +64,26 @@ export default function DeadlinePicker({ value, onChange }) {
   return (
     <div className="deadline-picker">
       <div className="deadline-picker__presets">
-        {PRESETS.map((p) => {
-          const isNone = p.hours === 0 && !value;
-          return (
-            <button
-              key={p.label}
-              type="button"
-              className={`deadline-preset ${isNone ? 'is-active' : ''}`}
-              onClick={() => applyPreset(p.hours)}
-            >
-              {p.label}
-            </button>
-          );
-        })}
+        {PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`deadline-preset ${mode === p.id ? 'is-active' : ''}`}
+            onClick={() => applyPreset(p)}
+          >
+            {p.label}
+          </button>
+        ))}
         <button
           type="button"
-          className={`deadline-preset ${showCustom ? 'is-active' : ''}`}
-          onClick={() => setShowCustom((prev) => !prev)}
+          className={`deadline-preset ${mode === 'custom' ? 'is-active' : ''}`}
+          onClick={() => setMode((prev) => (prev === 'custom' ? (value ? 'custom' : 'none') : 'custom'))}
         >
           Custom
         </button>
       </div>
 
-      {showCustom && (
+      {mode === 'custom' && (
         <div className="deadline-picker__custom">
           <input
             type="date"

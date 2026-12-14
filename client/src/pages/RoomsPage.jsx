@@ -105,8 +105,10 @@ export default function RoomsPage() {
 
   async function handleJoinSubmit(e) {
     e.preventDefault();
-    const normalized = joinCode.trim().toUpperCase();
+    let normalized = joinCode.trim().toUpperCase().replace(/\s+/g, '');
     if (!normalized || joining) return;
+    if (/^\d{4}$/.test(normalized)) normalized = `DUCK-${normalized}`;
+    else if (/^DUCK\d{4}$/.test(normalized)) normalized = `DUCK-${normalized.slice(4)}`;
 
     setJoining(true);
     setError('');
@@ -155,7 +157,7 @@ export default function RoomsPage() {
                 <input
                   type="text"
                   className="input rooms-inline-join__input"
-                  placeholder="Code: DUCK-7421"
+                  placeholder="Code: e.g. 0000 or DUCK-0000"
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value)}
                   aria-label="Room join code"

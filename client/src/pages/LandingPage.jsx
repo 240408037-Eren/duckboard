@@ -11,8 +11,10 @@ export default function LandingPage() {
 
   function handleCodeSubmit(e) {
     e.preventDefault();
-    const clean = joinCode.trim().toUpperCase();
+    let clean = joinCode.trim().toUpperCase().replace(/\s+/g, '');
     if (!clean) return;
+    if (/^\d{4}$/.test(clean)) clean = `DUCK-${clean}`;
+    else if (/^DUCK\d{4}$/.test(clean)) clean = `DUCK-${clean.slice(4)}`;
     navigate(`/join/${encodeURIComponent(clean)}`);
   }
 
@@ -49,7 +51,7 @@ export default function LandingPage() {
             type="text"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value)}
-            placeholder="Have a code? e.g. DUCK-7421"
+            placeholder="Have a code? e.g. DUCK-0000"
             aria-label="Room join code"
           />
           <button type="submit" className="btn">Join Room</button>

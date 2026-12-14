@@ -5,9 +5,16 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
+function normalizeJoinCode(raw) {
+  const clean = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (/^\d{4}$/.test(clean)) return `DUCK-${clean}`;
+  if (/^DUCK\d{4}$/.test(clean)) return `DUCK-${clean.slice(4)}`;
+  return clean;
+}
+
 // GET /api/rooms/join/:code (public preview of room title)
 router.get('/join/:code', async (req, res) => {
-  const code = String(req.params.code || '').trim().toUpperCase();
+  const code = normalizeJoinCode(req.params.code);
   if (!code) {
     return res.status(400).json({ error: 'Join code is required' });
   }
@@ -26,7 +33,7 @@ router.get('/join/:code', async (req, res) => {
 
 // POST /api/rooms/join/:code (authenticated user joins room)
 router.post('/join/:code', requireAuth, async (req, res) => {
-  const code = String(req.params.code || '').trim().toUpperCase();
+  const code = normalizeJoinCode(req.params.code);
   if (!code) {
     return res.status(400).json({ error: 'Join code is required' });
   }

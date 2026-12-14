@@ -8,6 +8,7 @@ const initialState = {
   user: null,
   token: localStorage.getItem(TOKEN_KEY) || null,
   loading: Boolean(localStorage.getItem(TOKEN_KEY)),
+  sessionExpired: false,
 };
 
 function authReducer(state, action) {
@@ -20,11 +21,20 @@ function authReducer(state, action) {
         user: action.payload.user,
         token: action.payload.token ?? state.token,
         loading: false,
+        sessionExpired: false,
       };
     case 'AUTH_LOGOUT':
-      return { ...state, user: null, token: null, loading: false };
+      return {
+        ...state,
+        user: null,
+        token: null,
+        loading: false,
+        sessionExpired: Boolean(action.payload?.expired),
+      };
     case 'AUTH_STOP_LOADING':
       return { ...state, loading: false };
+    case 'CLEAR_EXPIRED':
+      return { ...state, sessionExpired: false };
     default:
       return state;
   }
@@ -36,7 +46,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleUnauthorized = () => {
       localStorage.removeItem(TOKEN_KEY);
-      dispatch({ type: 'AUTH_LOGOUT' });
+      dispatch({ type: 'AUTH_LOGOUT', payload: { expired: true } });
     };
 
     window.addEventListener('duckboard:unauthorized', handleUnauthorized);
@@ -83,15 +93,21 @@ export function AuthProvider({ children }) {
     dispatch({ type: 'AUTH_SUCCESS', payload: { user, token: state.token } });
   };
 
+  const clearSessionNotice = () => {
+    dispatch({ type: 'CLEAR_EXPIRED' });
+  };
+
   return (
     <AuthContext.Provider
       value={{
         user: state.user,
         token: state.token,
         loading: state.loading,
+        sessionExpired: state.sessionExpired,
         setSession,
         logout,
         updateUser,
+        clearSessionNotice,
       }}
     >
       {children}

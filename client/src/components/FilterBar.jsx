@@ -1,10 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBoardStore } from '../store/useBoardStore.js';
+import DuckAvatar from './DuckAvatar.jsx';
 
-const DEFAULT_TAGS = ['Code', 'Art', 'Audio', 'Design', 'QA'];
-const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
+const PRIORITIES = [
+  { value: '', label: 'Any', dot: null },
+  { value: 'Critical', label: 'Critical', dot: '#ef4444' },
+  { value: 'High', label: 'High', dot: '#f59e0b' },
+  { value: 'Medium', label: 'Medium', dot: '#38bdf8' },
+  { value: 'Low', label: 'Low', dot: '#64748b' },
+];
 
-export default function FilterBar({ tags = DEFAULT_TAGS, members = [], onAddTag }) {
+function slugifyTag(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+export default function FilterBar({
+  tags = [],
+  members = [],
+  currentUserId = '',
+  onAddTag,
+  onRemoveTag,
+  onClearAllTags,
+}) {
   const q = useBoardStore((s) => s.q);
   const tag = useBoardStore((s) => s.tag);
   const blockedOnly = useBoardStore((s) => s.blockedOnly);
@@ -20,23 +37,44 @@ export default function FilterBar({ tags = DEFAULT_TAGS, members = [], onAddTag 
   const setSort = useBoardStore((s) => s.setSort);
   const resetFilters = useBoardStore((s) => s.resetFilters);
 
+  const [menuOpen, setMenuOpen] = useState(false);
   const [newTag, setNewTag] = useState('');
-  const [addingTag, setAddingTag] = useState(false);
+  const [savingTag, setSavingTag] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleKey(e) {
+      if (e.key === 'Escape') setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [menuOpen]);
 
   const hasFilters = Boolean(
     q.trim() || tag || blockedOnly || assigneeId || priority || sort !== 'newest'
   );
+  const popoverActiveCount = (priority ? 1 : 0) + (sort !== 'newest' ? 1 : 0);
 
   async function handleAddTag(e) {
     e.preventDefault();
     const clean = newTag.trim();
-    if (!clean || !onAddTag || addingTag) return;
-    setAddingTag(true);
+    if (!clean || !onAddTag || savingTag) return;
+    setSavingTag(true);
     try {
       await onAddTag(clean);
       setNewTag('');
     } finally {
-      setAddingTag(false);
+      setSavingTag(false);
     }
   }
 
@@ -45,98 +83,75 @@ export default function FilterBar({ tags = DEFAULT_TAGS, members = [], onAddTag 
       <input
         type="search"
         className="input filter-bar__search"
-        placeholder="Search title or description..."
+        placeholder="Search tasks..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
         aria-label="Search issues"
       />
 
-      <div className="filter-bar__tags" role="group" aria-label="Filter by tag">
-        {tags.map((item) => {
-          const active = tag === item;
-          return (
-            <button
-              key={item}
-              type="button"
-              className={`tag-pill tag-pill--${item.toLowerCase()} ${active ? 'is-active' : ''}`}
-              onClick={() => setTag(item)}
-              aria-pressed={active}
-            >
-              {item}
-            </button>
-          );
-        })}
+      {members.length > 0 && (
+        <div className="member-strip" role="group" aria-label="Filter by member">
+          <button
+            type="button"
+            className={`member-strip__pill ${assigneeId === '' ? 'is-active' : ''}`}
+            onClick={() => useBoardStore.setState({ assigneeId: '' })}
+          >
+            All
+          </button>
+          {members.map((m) => {
+            const isMe = currentUserId && String(m.id) === String(currentUserId);
+            const active = assigneeId === m.id || (isMe && assigneeId === 'me');
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={`member-strip__avatar ${active ? 'is-active' : ''}`}
+                onClick={() => setAssigneeId(m.id)}
+                title={isMe ? `${m.name} (You)` : m.name}
+                aria-pressed={active}
+              >
+                <DuckAvatar variant={m.avatar} size={22} label={m.name} />
+                {isMe && <span className="member-strip__you">You</span>}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={`member-strip__pill ${assigneeId === 'unassigned' ? 'is-active' : ''}`}
+            onClick={() => setAssigneeId('unassigned')}
+            title="Show unassigned tasks"
+            aria-pressed={assigneeId === 'unassigned'}
+          >
+            Unassigned
+          </button>
+        </div>
+      )}
 
-        {onAddTag && tags.length < 12 && (
-          <form className="filter-bar__add-tag" onSubmit={handleAddTag}>
-            <input
-              type="text"
-              className="input filter-bar__tag-input"
-              placeholder="New tag..."
-              value={newTag}
-              maxLength={24}
-              onChange={(e) => setNewTag(e.target.value)}
-              aria-label="New custom tag"
-            />
-            <button
-              type="submit"
-              className="btn"
-              disabled={!newTag.trim() || addingTag}
-            >
-              {addingTag ? '...' : 'Add Tag'}
-            </button>
-          </form>
-        )}
-      </div>
-
-      <button
-        type="button"
-        className={`btn ${assigneeId === 'me' ? 'is-active' : ''}`}
-        onClick={() => setAssigneeId('me')}
-        aria-pressed={assigneeId === 'me'}
-      >
-        My Tasks
-      </button>
-
-      <select
-        className="select"
-        value={assigneeId}
-        onChange={(e) => useBoardStore.setState({ assigneeId: e.target.value })}
-        aria-label="Filter by member"
-      >
-        <option value="">All members</option>
-        <option value="me">Assigned to me</option>
-        <option value="unassigned">Unassigned</option>
-        {members.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
-
-      <select
-        className="select"
-        value={priority}
-        onChange={(e) => setPriority(e.target.value)}
-        aria-label="Filter by priority"
-      >
-        <option value="">All priorities</option>
-        {PRIORITIES.map((p) => (
-          <option key={p} value={p}>
-            {p}
-          </option>
-        ))}
-      </select>
-
-      <select
-        className="select"
-        value={sort}
-        onChange={(e) => setSort(e.target.value)}
-        aria-label="Sort issues"
-      >
-        <option value="newest">Sort: Newest</option>
-        <option value="priority">Sort: Priority</option>
-      </select>
+      {tags.length > 0 && (
+        <div className="filter-bar__tags" role="group" aria-label="Filter by tag">
+          <button
+            type="button"
+            className={`tag-pill tag-pill--all ${tag === '' ? 'is-active' : ''}`}
+            onClick={() => useBoardStore.setState({ tag: '' })}
+          >
+            All
+          </button>
+          {tags.map((item) => {
+            const active = tag === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                className={`tag-pill tag-pill--${slugifyTag(item)} ${active ? 'is-active' : ''}`}
+                onClick={() => setTag(item)}
+                aria-pressed={active}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <button
         type="button"
@@ -144,12 +159,121 @@ export default function FilterBar({ tags = DEFAULT_TAGS, members = [], onAddTag 
         onClick={toggleBlockedOnly}
         aria-pressed={blockedOnly}
       >
-        Blocked only
+        Blocked
       </button>
+
+      <div className="filter-popover-wrap" ref={menuRef}>
+        <button
+          type="button"
+          className={`btn ${menuOpen || popoverActiveCount > 0 ? 'is-active' : ''}`}
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-expanded={menuOpen}
+        >
+          <span>Filters</span>
+          {popoverActiveCount > 0 && <span className="filter-dot-count">{popoverActiveCount}</span>}
+        </button>
+
+        {menuOpen && (
+          <div className="filter-popover" role="dialog" aria-label="More filters and tags">
+            <div className="filter-popover__section">
+              <span className="field__label">Priority</span>
+              <div className="filter-popover__pills">
+                {PRIORITIES.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className={`mini-pill ${priority === p.value ? 'is-active' : ''}`}
+                    onClick={() => setPriority(p.value)}
+                  >
+                    {p.dot && <span className="dd-dot" style={{ background: p.dot }} />}
+                    <span>{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="filter-popover__section">
+              <span className="field__label">Sort Order</span>
+              <div className="filter-popover__pills">
+                <button
+                  type="button"
+                  className={`mini-pill ${sort === 'newest' ? 'is-active' : ''}`}
+                  onClick={() => setSort('newest')}
+                >
+                  Newest
+                </button>
+                <button
+                  type="button"
+                  className={`mini-pill ${sort === 'priority' ? 'is-active' : ''}`}
+                  onClick={() => setSort('priority')}
+                >
+                  Priority
+                </button>
+              </div>
+            </div>
+
+            <div className="filter-popover__section">
+              <div className="filter-popover__row-head">
+                <span className="field__label">Room Tags ({tags.length}/12)</span>
+                {tags.length > 0 && onClearAllTags && (
+                  <button
+                    type="button"
+                    className="btn-link btn-link--danger"
+                    onClick={onClearAllTags}
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {tags.length > 0 && (
+                <div className="manage-tags-list">
+                  {tags.map((item) => (
+                    <span key={item} className={`tag-pill tag-pill--${slugifyTag(item)}`}>
+                      <span>{item}</span>
+                      {onRemoveTag && (
+                        <button
+                          type="button"
+                          className="tag-pill__remove"
+                          onClick={() => onRemoveTag(item)}
+                          aria-label={`Remove tag ${item}`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {onAddTag && tags.length < 12 && (
+                <form className="filter-bar__add-tag" onSubmit={handleAddTag}>
+                  <input
+                    type="text"
+                    className="input filter-bar__tag-input"
+                    placeholder="Add tag..."
+                    value={newTag}
+                    maxLength={24}
+                    onChange={(e) => setNewTag(e.target.value)}
+                    aria-label="New custom tag"
+                  />
+                  <button
+                    type="submit"
+                    className="btn"
+                    disabled={!newTag.trim() || savingTag}
+                  >
+                    {savingTag ? '...' : 'Add'}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {hasFilters && (
         <button type="button" className="btn btn--ghost" onClick={resetFilters}>
-          Clear filters
+          Reset ×
         </button>
       )}
     </section>

@@ -8,7 +8,7 @@ import StatusBanner from '../components/StatusBanner.jsx';
 import FilterBar from '../components/FilterBar.jsx';
 import BoardColumn from '../components/BoardColumn.jsx';
 import PinnedLinksBar from '../components/PinnedLinksBar.jsx';
-import DuckAvatar from '../components/DuckAvatar.jsx';
+import DeadlinePicker from '../components/DeadlinePicker.jsx';
 import IssueDrawer from '../components/IssueDrawer.jsx';
 
 const COLUMNS = ['To Do', 'In Progress', 'Review', 'Done'];
@@ -70,6 +70,8 @@ export default function BoardPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [savingRoom, setSavingRoom] = useState(false);
+  const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false);
+  const [confirmLeaveRoom, setConfirmLeaveRoom] = useState(false);
   const [debouncedQ, setDebouncedQ] = useState(q);
 
   useEffect(() => {
@@ -97,29 +99,29 @@ export default function BoardPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [drawerIssueId, settingsOpen]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadRoom() {
+  const loadRoom = useCallback(
+    async ({ signal } = {}) => {
       try {
-        const data = await apiRequest(`/api/rooms/${id}`, {
-          signal: controller.signal,
-        });
+        const data = await apiRequest(`/api/rooms/${id}`, { signal });
         const loadedRoom = data?.room || null;
         setRoom(loadedRoom);
         setEditTitle(loadedRoom?.title || '');
-        setEditDeadline(toLocalDatetimeInput(loadedRoom?.deadline));
+        setEditDeadline(loadedRoom?.deadline || '');
       } catch (err) {
         if (err.name !== 'AbortError') {
           setError(err.message || 'Failed to load room');
           setErrorDetails(err.details || []);
         }
       }
-    }
+    },
+    [id]
+  );
 
-    loadRoom();
+  useEffect(() => {
+    const controller = new AbortController();
+    loadRoom({ signal: controller.signal });
     return () => controller.abort();
-  }, [id]);
+  }, [loadRoom]);
 
   const fetchIssues = useCallback(
     async ({ signal, silent = false } = {}) => {
@@ -170,11 +172,12 @@ export default function BoardPage() {
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
+        loadRoom();
         fetchIssues({ silent: true });
       }
     }, 20000);
     return () => clearInterval(interval);
-  }, [fetchIssues]);
+  }, [fetchIssues, loadRoom]);
 
   function showNotice(text) {
     setNotice(text);
@@ -238,6 +241,10 @@ export default function BoardPage() {
       });
       if (data?.issue) {
         setIssues((prev) => prev.map((item) => (item.id === target.id ? data.issue : item)));
+        if (data.unblockedCount > 0) {
+          showNotice(`Unblocked ${data.unblockedCount} waiting task(s)!`);
+          fetchIssues({ silent: true });
+        }
       }
     } catch (err) {
       setIssues(prevIssues);
@@ -247,57 +254,40 @@ export default function BoardPage() {
     }
   }
 
-  async function handleToggleBlocked(issue) {
-    if (issue.status === 'Done') return;
+  async function handlePatchIssue(issue, patchBody) {
+    if (!issue?.id) return;
     const prevIssues = issues;
     const prevStats = roomStats;
-    const nextBlocked = !issue.blocked;
+
+    if (Object.prototype.hasOwnProperty.call(patchBody, 'blocked')) {
+      const nextBlocked = Boolean(patchBody.blocked);
+      if (nextBlocked !== Boolean(issue.blocked)) {
+        setRoomStats((prev) => ({ ...prev, blocked: prev.blocked + (nextBlocked ? 1 : -1) }));
+      }
+    }
 
     setIssues((prev) =>
-      prev.map((item) =>
-        item.id === issue.id
-          ? { ...item, blocked: nextBlocked, blockerNote: nextBlocked ? item.blockerNote : '' }
-          : item
-      )
+      prev.map((item) => (item.id === issue.id ? { ...item, ...patchBody } : item))
     );
-    setRoomStats((prev) => ({
-      ...prev,
-      blocked: prev.blocked + (nextBlocked ? 1 : -1),
-    }));
 
     setError('');
     setErrorDetails([]);
     try {
       const data = await apiRequest(`/api/issues/${issue.id}`, {
         method: 'PATCH',
-        body: { blocked: nextBlocked },
+        body: patchBody,
       });
       if (data?.issue) {
         setIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
+        if (data.unblockedCount > 0) {
+          showNotice(`Unblocked ${data.unblockedCount} waiting task(s)!`);
+          fetchIssues({ silent: true });
+        }
       }
     } catch (err) {
       setIssues(prevIssues);
       setRoomStats(prevStats);
-      setError(err.message || 'Failed to toggle blocked status');
-      setErrorDetails(err.details || []);
-    }
-  }
-
-  async function handleClaimIssue(issue) {
-    if (!user?.id) return;
-    setError('');
-    setErrorDetails([]);
-    try {
-      const data = await apiRequest(`/api/issues/${issue.id}`, {
-        method: 'PATCH',
-        body: { assigneeId: user.id },
-      });
-      if (data?.issue) {
-        setIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
-        showNotice(`Claimed "${issue.title}"`);
-      }
-    } catch (err) {
-      setError(err.message || 'Failed to claim issue');
+      setError(err.message || 'Failed to update issue');
       setErrorDetails(err.details || []);
     }
   }
@@ -316,6 +306,46 @@ export default function BoardPage() {
       }
     } catch (err) {
       setError(err.message || 'Failed to add tag');
+      setErrorDetails(err.details || []);
+    }
+  }
+
+  async function handleRemoveTag(targetTag) {
+    setError('');
+    setErrorDetails([]);
+    try {
+      const data = await apiRequest(`/api/rooms/${id}`, {
+        method: 'PATCH',
+        body: { removeTag: targetTag },
+      });
+      if (data?.room) {
+        setRoom(data.room);
+        if (tag === targetTag) useBoardStore.setState({ tag: '' });
+        fetchIssues({ silent: true });
+        showNotice(`Removed tag "${targetTag}"`);
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to remove tag');
+      setErrorDetails(err.details || []);
+    }
+  }
+
+  async function handleClearAllTags() {
+    setError('');
+    setErrorDetails([]);
+    try {
+      const data = await apiRequest(`/api/rooms/${id}`, {
+        method: 'PATCH',
+        body: { tags: [] },
+      });
+      if (data?.room) {
+        setRoom(data.room);
+        useBoardStore.setState({ tag: '' });
+        fetchIssues({ silent: true });
+        showNotice('Cleared all room tags');
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to clear tags');
       setErrorDetails(err.details || []);
     }
   }
@@ -343,13 +373,13 @@ export default function BoardPage() {
         method: 'PATCH',
         body: {
           title: editTitle.trim(),
-          deadline: editDeadline ? new Date(editDeadline).toISOString() : null,
+          deadline: editDeadline || null,
         },
       });
       if (data?.room) {
         setRoom(data.room);
         setEditTitle(data.room.title || '');
-        setEditDeadline(toLocalDatetimeInput(data.room.deadline));
+        setEditDeadline(data.room.deadline || '');
         showNotice('Room settings updated');
       }
       setSettingsOpen(false);
@@ -405,7 +435,6 @@ export default function BoardPage() {
   }
 
   async function handleDeleteRoom() {
-    if (!window.confirm('Delete this room and all of its issues and comments?')) return;
     setSavingRoom(true);
     setError('');
     setErrorDetails([]);
@@ -416,11 +445,11 @@ export default function BoardPage() {
       setError(err.message || 'Failed to delete room');
       setErrorDetails(err.details || []);
       setSavingRoom(false);
+      setConfirmDeleteRoom(false);
     }
   }
 
   async function handleLeaveRoom() {
-    if (!window.confirm('Leave this jam room? Your assigned tasks will become unassigned.')) return;
     setError('');
     setErrorDetails([]);
     try {
@@ -429,6 +458,7 @@ export default function BoardPage() {
     } catch (err) {
       setError(err.message || 'Failed to leave room');
       setErrorDetails(err.details || []);
+      setConfirmLeaveRoom(false);
     }
   }
 
@@ -436,7 +466,7 @@ export default function BoardPage() {
   const ownerId = room?.ownerId?.id || room?.ownerId;
   const isOwner = Boolean(ownerId && user?.id && String(ownerId) === String(user.id));
   const members = Array.isArray(room?.members) ? room.members : [];
-  const roomTags = Array.isArray(room?.tags) && room.tags.length > 0 ? room.tags : undefined;
+  const roomTags = Array.isArray(room?.tags) ? room.tags : [];
   const hasFilters = Boolean(
     debouncedQ.trim() || tag || blockedOnly || assigneeId || priority || sort !== 'newest'
   );
@@ -490,41 +520,25 @@ export default function BoardPage() {
                     className="btn"
                     onClick={() => setSettingsOpen((prev) => !prev)}
                   >
-                    {settingsOpen ? 'Close Settings' : 'Room Settings'}
+                    {settingsOpen ? 'Close Settings' : 'Settings'}
                   </button>
+                ) : confirmLeaveRoom ? (
+                  <span className="inline-confirm">
+                    <button type="button" className="btn btn--danger" onClick={handleLeaveRoom}>
+                      Confirm Leave
+                    </button>
+                    <button type="button" className="btn" onClick={() => setConfirmLeaveRoom(false)}>
+                      Cancel
+                    </button>
+                  </span>
                 ) : (
-                  <button type="button" className="btn" onClick={handleLeaveRoom}>
+                  <button type="button" className="btn" onClick={() => setConfirmLeaveRoom(true)}>
                     Leave Room
                   </button>
                 )}
               </div>
             )}
           </header>
-
-          {members.length > 0 && (
-            <section className="member-roster" aria-label="Room members">
-              <span className="member-roster__label">Team ({members.length}):</span>
-              <div className="member-roster__list">
-                {members.map((member) => {
-                  const active = assigneeId === member.id;
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      className={`member-chip ${active ? 'is-active' : ''}`}
-                      onClick={() => setAssigneeId(member.id)}
-                      title={`Filter tasks assigned to ${member.name}`}
-                    >
-                      <DuckAvatar avatar={member.avatar} name={member.name} size={20} />
-                      {String(member.id) === String(ownerId) && (
-                        <span className="member-chip__owner">Owner</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
 
           {isOwner && settingsOpen && (
             <section className="panel room-settings" aria-label="Room settings">
@@ -541,26 +555,13 @@ export default function BoardPage() {
                     required
                   />
                 </label>
-                <label className="field">
+                <div className="field">
                   <span className="field__label">Sprint deadline</span>
-                  <input
-                    type="datetime-local"
-                    className="input"
-                    value={editDeadline}
-                    onChange={(e) => setEditDeadline(e.target.value)}
-                  />
-                </label>
+                  <DeadlinePicker value={editDeadline} onChange={setEditDeadline} />
+                </div>
                 <div className="room-settings__actions">
                   <button type="submit" className="btn btn--primary" disabled={savingRoom}>
                     Save Room
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={handleClearDeadline}
-                    disabled={savingRoom}
-                  >
-                    Clear Deadline
                   </button>
                   <button
                     type="button"
@@ -570,14 +571,34 @@ export default function BoardPage() {
                   >
                     Regenerate Code
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn--danger"
-                    onClick={handleDeleteRoom}
-                    disabled={savingRoom}
-                  >
-                    Delete Room
-                  </button>
+                  {!confirmDeleteRoom ? (
+                    <button
+                      type="button"
+                      className="btn btn--danger"
+                      onClick={() => setConfirmDeleteRoom(true)}
+                      disabled={savingRoom}
+                    >
+                      Delete Room
+                    </button>
+                  ) : (
+                    <span className="inline-confirm">
+                      <button
+                        type="button"
+                        className="btn btn--danger"
+                        onClick={handleDeleteRoom}
+                        disabled={savingRoom}
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setConfirmDeleteRoom(false)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  )}
                 </div>
               </form>
             </section>
@@ -589,7 +610,14 @@ export default function BoardPage() {
             onLinksChange={(links) => setRoom((prev) => (prev ? { ...prev, links } : prev))}
           />
 
-          <FilterBar tags={roomTags} members={members} onAddTag={handleAddTag} />
+          <FilterBar
+            tags={roomTags}
+            members={members}
+            currentUserId={user?.id || ''}
+            onAddTag={handleAddTag}
+            onRemoveTag={handleRemoveTag}
+            onClearAllTags={handleClearAllTags}
+          />
 
           <StatusBanner type="error" message={error} details={errorDetails} />
 
@@ -644,11 +672,13 @@ export default function BoardPage() {
                   key={status}
                   status={status}
                   tags={roomTags}
+                  members={members}
+                  currentUserId={user?.id || ''}
+                  allIssues={issues}
                   issues={issues.filter((item) => item.status === status)}
                   onQuickAdd={handleQuickAdd}
                   onMoveIssue={handleMoveIssue}
-                  onToggleBlocked={handleToggleBlocked}
-                  onClaimIssue={handleClaimIssue}
+                  onPatchIssue={handlePatchIssue}
                   onSelectIssue={(item) => setDrawerIssueId(item.id)}
                   isMobileHidden={mobileCol !== status}
                 />
@@ -668,16 +698,18 @@ export default function BoardPage() {
         <IssueDrawer
           issueId={drawerIssueId}
           roomId={id}
+          roomIssues={issues}
           currentUser={user}
           onClose={() => setDrawerIssueId(null)}
-          onIssueUpdated={(updated) => {
+          onIssueUpdated={(updated, unblockedCount) => {
             setIssues((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-            loadBoard();
+            if (unblockedCount > 0) showNotice(`Unblocked ${unblockedCount} waiting task(s)!`);
+            fetchIssues({ silent: true });
           }}
           onIssueDeleted={(deletedId) => {
             setIssues((prev) => prev.filter((item) => item.id !== deletedId));
             setDrawerIssueId(null);
-            loadBoard();
+            fetchIssues({ silent: true });
           }}
         />
       )}

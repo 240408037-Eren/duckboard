@@ -23,6 +23,7 @@ export default function PinnedLinksBar({
   const [url, setUrl] = useState('');
   const [showPinForm, setShowPinForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState('');
   const [removingId, setRemovingId] = useState('');
   const [error, setError] = useState('');
 
@@ -45,12 +46,10 @@ export default function PinnedLinksBar({
       setError('Link label is required.');
       return;
     }
-
     if (trimmedLabel.length > 40) {
       setError('Link label must be at most 40 characters.');
       return;
     }
-
     if (!isValidHttpUrl(trimmedUrl)) {
       setError('Link URL must start with http:// or https://');
       return;
@@ -74,8 +73,7 @@ export default function PinnedLinksBar({
     }
   }
 
-  async function handleRemoveLink(linkId, linkLabel) {
-    if (!window.confirm(`Remove pinned link "${linkLabel}"?`)) return;
+  async function handleRemoveLink(linkId) {
     setError('');
     setRemovingId(linkId);
     try {
@@ -83,6 +81,7 @@ export default function PinnedLinksBar({
         method: 'DELETE',
         token: authToken,
       });
+      setConfirmRemoveId('');
       onLinksChange?.(data?.links || links.filter((item) => item.id !== linkId));
     } catch (err) {
       setError(err.message || 'Failed to remove pinned link.');
@@ -93,36 +92,13 @@ export default function PinnedLinksBar({
 
   return (
     <section className="pinned-links" aria-label="Pinned links">
-      <div className="pinned-links__header">
-        <h2 className="pinned-links__title">Pinned Links</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="pinned-links__count">
-            {links.length} / {MAX_PINNED_LINKS}
-          </span>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            style={{ padding: '4px 10px', fontSize: '0.8rem' }}
-            disabled={atLimit && !showPinForm}
-            onClick={() => {
-              setError('');
-              setShowPinForm((prev) => !prev);
-            }}
-            aria-expanded={showPinForm}
-          >
-            {showPinForm ? 'Close' : '+ Pin'}
-          </button>
-        </div>
-      </div>
+      <div className="pinned-links__strip">
+        <span className="pinned-links__label">Links ({links.length}/{MAX_PINNED_LINKS})</span>
 
-      <StatusBanner type="error" message={error} />
-
-      {links.length === 0 ? (
-        <p className="pinned-links__empty">No pinned links yet. Click + Pin to add a repo, Figma, or build link.</p>
-      ) : (
         <ul className="pinned-links__list">
           {links.map((link) => {
             const safeHref = isValidHttpUrl(link.url) ? link.url : '#';
+            const isConfirming = confirmRemoveId === link.id;
             return (
               <li key={link.id} className="pinned-links__chip">
                 <a
@@ -133,22 +109,62 @@ export default function PinnedLinksBar({
                 >
                   {link.label}
                 </a>
-                <button
-                  type="button"
-                  className="pinned-links__remove"
-                  aria-label={`Remove ${link.label}`}
-                  disabled={removingId === link.id}
-                  onClick={() => handleRemoveLink(link.id, link.label)}
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  </svg>
-                </button>
+                {isConfirming ? (
+                  <span className="pinned-links__confirm">
+                    <button
+                      type="button"
+                      className="btn-link btn-link--danger"
+                      disabled={removingId === link.id}
+                      onClick={() => handleRemoveLink(link.id)}
+                    >
+                      Remove
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => setConfirmRemoveId('')}
+                    >
+                      No
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="pinned-links__remove"
+                    aria-label={`Remove ${link.label}`}
+                    onClick={() => setConfirmRemoveId(link.id)}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M18 6L6 18M6 6l12 12"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
-      )}
+
+        <button
+          type="button"
+          className="btn btn--ghost pinned-links__add-btn"
+          disabled={atLimit && !showPinForm}
+          onClick={() => {
+            setError('');
+            setShowPinForm((prev) => !prev);
+          }}
+          aria-expanded={showPinForm}
+        >
+          {showPinForm ? 'Close' : '+ Pin'}
+        </button>
+      </div>
+
+      <StatusBanner type="error" message={error} />
 
       {showPinForm && (
         <form className="pinned-links__form pin-popover" onSubmit={handleAddLink} noValidate>
@@ -158,19 +174,19 @@ export default function PinnedLinksBar({
             placeholder="Label (e.g. Figma)"
             value={label}
             maxLength={40}
-            disabled={atLimit || submitting}
             onChange={(e) => setLabel(e.target.value)}
+            aria-label="Pinned link label"
           />
           <input
             type="url"
-            className="input pinned-links__url-input"
+            className="input"
             placeholder="https://..."
             value={url}
-            disabled={atLimit || submitting}
             onChange={(e) => setUrl(e.target.value)}
+            aria-label="Pinned link URL"
           />
-          <button type="submit" className="btn btn--primary" disabled={atLimit || submitting}>
-            {submitting ? 'Adding...' : 'Pin Link'}
+          <button type="submit" className="btn btn--primary" disabled={submitting}>
+            {submitting ? 'Pinning...' : 'Pin'}
           </button>
         </form>
       )}

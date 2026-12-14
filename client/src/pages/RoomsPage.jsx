@@ -3,7 +3,36 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Sidebar from '../components/Sidebar.jsx';
+import DuckAvatar from '../components/DuckAvatar.jsx';
+import DeadlinePicker from '../components/DeadlinePicker.jsx';
 import StatusBanner from '../components/StatusBanner.jsx';
+
+const TEMPLATE_CARDS = [
+  {
+    id: 'blank',
+    title: 'Blank Board',
+    desc: 'Empty board with no preset tags.',
+    tags: [],
+  },
+  {
+    id: 'game-jam',
+    title: 'Game Jam (48h)',
+    desc: 'Sprites, SFX, physics & build tasks.',
+    tags: ['Code', 'Art', 'Audio', 'Design', 'Build'],
+  },
+  {
+    id: 'hackathon',
+    title: 'Hackathon Sprint',
+    desc: 'MVP API, UI flow & submission gate.',
+    tags: ['Frontend', 'Backend', 'Pitch', 'Design', 'Demo'],
+  },
+  {
+    id: 'workshop',
+    title: 'Student Workshop',
+    desc: 'Repo setup, feature slice & notes.',
+    tags: ['Setup', 'Code', 'Docs', 'Review'],
+  },
+];
 
 export default function RoomsPage() {
   const navigate = useNavigate();
@@ -13,12 +42,15 @@ export default function RoomsPage() {
   const [error, setError] = useState('');
   const [errorDetails, setErrorDetails] = useState([]);
 
+  const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [template, setTemplate] = useState('blank');
   const [creating, setCreating] = useState(false);
 
   const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [copiedId, setCopiedId] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,29 +89,52 @@ export default function RoomsPage() {
         method: 'POST',
         body: {
           title: trimmed,
-          deadline: deadline ? new Date(deadline).toISOString() : null,
+          deadline: deadline || null,
           template,
         },
       });
-      if (data?.room) {
-        setRooms((prev) => [data.room, ...prev]);
-        setTitle('');
-        setDeadline('');
-        setTemplate('blank');
+      if (data?.room?.id) {
+        navigate(`/rooms/${data.room.id}`);
       }
     } catch (err) {
       setError(err.message || 'Could not create room');
       setErrorDetails(err.details || []);
-    } finally {
       setCreating(false);
     }
   }
 
-  function handleJoinSubmit(e) {
+  async function handleJoinSubmit(e) {
     e.preventDefault();
     const normalized = joinCode.trim().toUpperCase();
-    if (!normalized) return;
-    navigate(`/join/${encodeURIComponent(normalized)}`);
+    if (!normalized || joining) return;
+
+    setJoining(true);
+    setError('');
+    setErrorDetails([]);
+    try {
+      const joined = await apiRequest(`/api/rooms/join/${encodeURIComponent(normalized)}`, {
+        method: 'POST',
+      });
+      if (joined?.id) {
+        navigate(`/rooms/${joined.id}`);
+      }
+    } catch (err) {
+      setError(err.message || 'Could not join room with that code');
+      setErrorDetails(err.details || []);
+      setJoining(false);
+    }
+  }
+
+  async function handleCopyCode(e, room) {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/join/${room.joinCode}`);
+      setCopiedId(room.id);
+      setTimeout(() => setCopiedId(''), 1600);
+    } catch {
+      setError('Could not copy invite link.');
+    }
   }
 
   return (
@@ -87,20 +142,55 @@ export default function RoomsPage() {
       <div className="workspace-body">
         <Sidebar />
         <main className="workspace-main">
-          <div className="page-header">
+          <div className="rooms-topbar">
             <div>
-              <h1 className="page-title">Your DuckBoard Rooms</h1>
+              <h1 className="page-title">Your Jam Rooms</h1>
               <p className="page-subtitle">
-                Create a sprint room or jump into an existing jam board with a code.
+                Jump right back into an active board, join by code, or launch a new sprint room.
               </p>
+            </div>
+
+            <div className="rooms-topbar__actions">
+              <form className="rooms-inline-join" onSubmit={handleJoinSubmit}>
+                <input
+                  type="text"
+                  className="input rooms-inline-join__input"
+                  placeholder="Code: DUCK-7421"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value)}
+                  aria-label="Room join code"
+                />
+                <button type="submit" className="btn" disabled={joining || !joinCode.trim()}>
+                  {joining ? 'Joining...' : 'Join'}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => setCreateOpen((prev) => !prev)}
+                aria-expanded={createOpen}
+              >
+                {createOpen ? 'Close' : '+ New Room'}
+              </button>
             </div>
           </div>
 
           <StatusBanner type="error" message={error} details={errorDetails} />
 
-          <div className="rooms-actions">
-            <form className="panel rooms-form" onSubmit={handleCreateRoom}>
-              <h2 className="panel__title">Create a Room</h2>
+          {createOpen && (
+            <form className="panel rooms-create-sheet" onSubmit={handleCreateRoom}>
+              <div className="rooms-create-sheet__head">
+                <h2 className="panel__title">Create a Sprint / Jam Room</h2>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+
               <label className="field">
                 <span className="field__label">Room title</span>
                 <input
@@ -113,101 +203,119 @@ export default function RoomsPage() {
                   required
                 />
               </label>
-              <label className="field">
+
+              <div className="field">
                 <span className="field__label">Starter template</span>
-                <select
-                  className="select"
-                  value={template}
-                  onChange={(e) => setTemplate(e.target.value)}
-                >
-                  <option value="blank">Blank Board</option>
-                  <option value="game-jam">Game Jam (48h)</option>
-                  <option value="hackathon">Hackathon Sprint</option>
-                  <option value="workshop">Student Workshop</option>
-                </select>
-              </label>
-              <label className="field">
+                <div className="template-grid">
+                  {TEMPLATE_CARDS.map((tpl) => {
+                    const selected = template === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        className={`template-card ${selected ? 'template-card--active' : ''}`}
+                        onClick={() => setTemplate(tpl.id)}
+                      >
+                        <strong>{tpl.title}</strong>
+                        <span className="template-card__desc">{tpl.desc}</span>
+                        {tpl.tags.length > 0 && (
+                          <span className="template-card__tags">
+                            {tpl.tags.join(' · ')}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="field">
                 <span className="field__label">Sprint deadline (optional)</span>
-                <input
-                  type="datetime-local"
-                  className="input"
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                />
-              </label>
-              <button
-                type="submit"
-                className="btn btn--primary"
-                disabled={creating || !title.trim()}
-              >
-                {creating ? 'Creating...' : 'Create Room'}
-              </button>
-            </form>
+                <DeadlinePicker value={deadline} onChange={setDeadline} />
+              </div>
 
-            <form className="panel rooms-form" onSubmit={handleJoinSubmit}>
-              <h2 className="panel__title">Join by Code</h2>
-              <label className="field">
-                <span className="field__label">Room join code</span>
-                <input
-                  type="text"
-                  className="input"
-                  placeholder="DUCK-7421"
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value)}
-                  required
-                />
-              </label>
-              <button type="submit" className="btn" disabled={!joinCode.trim()}>
-                Join Room
-              </button>
+              <div className="rooms-create-sheet__foot">
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={creating || !title.trim()}
+                >
+                  {creating ? 'Creating...' : 'Create & Open Board'}
+                </button>
+              </div>
             </form>
-          </div>
+          )}
 
-          <section className="rooms-section">
-            <h2 className="section-title">Active Rooms</h2>
+          <section className="rooms-list-section" aria-label="Active rooms">
             {loading ? (
-              <div className="rooms-grid" aria-label="Loading rooms">
+              <div className="rooms-grid">
                 <div className="skeleton skeleton-card" />
                 <div className="skeleton skeleton-card" />
               </div>
             ) : rooms.length === 0 ? (
-              <p className="empty-state">
-                No rooms yet. Create one above or join with a teammate&apos;s code.
-              </p>
+              <div className="panel empty-filter-state">
+                <p>No rooms yet. Click <strong>+ New Room</strong> or enter a join code above.</p>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => setCreateOpen(true)}
+                >
+                  + Create Your First Room
+                </button>
+              </div>
             ) : (
               <div className="rooms-grid">
                 {rooms.map((room) => {
-                  const isOwner = Boolean(
-                    room.ownerId && user?.id && String(room.ownerId) === String(user.id)
-                  );
                   const stats = room.issueStats || { total: 0, done: 0, blocked: 0 };
                   const pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
+                  const members = Array.isArray(room.members) ? room.members : [];
+                  const ownerId = room.ownerId?.id || room.ownerId;
+                  const isOwner = Boolean(ownerId && user?.id && String(ownerId) === String(user.id));
+
                   return (
-                    <Link key={room.id} to={`/rooms/${room.id}`} className="room-card">
+                    <Link key={room.id} to={`/rooms/${room.id}`} className="panel room-card">
                       <div className="room-card__top">
-                        <h3 className="room-card__title">{room.title}</h3>
-                        <div className="room-card__chips">
-                          {isOwner && <span className="badge">Owner</span>}
-                          <code className="join-code-chip">{room.joinCode}</code>
+                        <strong className="room-card__title">{room.title}</strong>
+                        <button
+                          type="button"
+                          className="join-code-chip join-code-chip--btn"
+                          onClick={(e) => handleCopyCode(e, room)}
+                          title="Copy invite link"
+                        >
+                          {copiedId === room.id ? 'Copied!' : room.joinCode}
+                        </button>
+                      </div>
+
+                      <div className="room-card__progress">
+                        <div className="board-progress__track">
+                          <div className="board-progress__fill" style={{ width: `${pct}%` }} />
                         </div>
+                        <span className="room-card__pct">{stats.done}/{stats.total} done</span>
                       </div>
+
                       <div className="room-card__meta">
-                        <span>
-                          {room.members?.length || 1}{' '}
-                          {room.members?.length === 1 ? 'member' : 'members'}
-                        </span>
-                        <span>
-                          {stats.done}/{stats.total} done
-                          {stats.blocked > 0 ? ` · ${stats.blocked} blocked` : ''}
-                        </span>
-                        <span>
-                          {room.deadline
-                            ? `Due ${new Date(room.deadline).toLocaleDateString()}`
-                            : 'No deadline'}
-                        </span>
-                      </div>
-                      <div className="board-progress__track" style={{ width: '100%', marginTop: 10 }} aria-hidden="true">
-                        <div className="board-progress__fill" style={{ width: `${pct}%` }} />
+                        <div className="avatar-stack" aria-label={`${members.length} members`}>
+                          {members.slice(0, 4).map((m) => (
+                            <span key={m.id} className="avatar-stack__item" title={m.name}>
+                              <DuckAvatar variant={m.avatar} size={22} label={m.name} />
+                            </span>
+                          ))}
+                          {members.length > 4 && (
+                            <span className="avatar-stack__more">+{members.length - 4}</span>
+                          )}
+                        </div>
+
+                        <div className="room-card__badges">
+                          {isOwner && <span className="badge">Owner</span>}
+                          {stats.blocked > 0 && (
+                            <span className="badge badge--danger">{stats.blocked} blocked</span>
+                          )}
+                          <span>
+                            {room.deadline
+                              ? `Due ${new Date(room.deadline).toLocaleDateString()}`
+                              : 'No deadline'}
+                          </span>
+                        </div>
                       </div>
                     </Link>
                   );

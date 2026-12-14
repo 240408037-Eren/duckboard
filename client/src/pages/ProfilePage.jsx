@@ -17,6 +17,13 @@ export default function ProfilePage() {
   const [issuesError, setIssuesError] = useState('');
 
   useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setAvatar(user.avatar || 'shades');
+    }
+  }, [user]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setIssuesError('');
     apiRequest('/api/issues/assigned', { token, signal: controller.signal })
@@ -123,9 +130,11 @@ export default function ProfilePage() {
                         )}
                       </div>
                       <div className="assigned-item__badges">
-                        <span className={`tag-pill tag-pill--${(issue.tag || 'code').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
-                          {issue.tag}
-                        </span>
+                        {issue.tag && (
+                          <span className={`tag-pill tag-pill--${issue.tag.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+                            {issue.tag}
+                          </span>
+                        )}
                         <span className={`priority-pill priority-pill--${(issue.priority || 'medium').toLowerCase()}`}>
                           {issue.priority || 'Medium'}
                         </span>

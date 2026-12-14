@@ -147,7 +147,7 @@ router.post('/', async (req, res, next) => {
       title,
       joinCode,
       deadline: deadline || null,
-      tags: chosenTemplate ? [...chosenTemplate.tags] : [...DEFAULT_ROOM_TAGS],
+      tags: chosenTemplate ? [...chosenTemplate.tags] : [],
       ownerId: req.user.id,
       members: [req.user.id],
     });
@@ -216,7 +216,18 @@ router.patch('/:id', async (req, res, next) => {
     if (regenerateCode === true) room.joinCode = await generateUniqueJoinCode();
 
     if (Array.isArray(tags)) {
-      room.tags = tags;
+      const cleanedTags = [];
+      for (const raw of tags) {
+        if (typeof raw !== 'string') continue;
+        const t = raw.trim();
+        if (t && !cleanedTags.some((x) => x.toLowerCase() === t.toLowerCase())) {
+          cleanedTags.push(t);
+        }
+      }
+      room.tags = cleanedTags;
+      if (cleanedTags.length === 0) {
+        await Issue.updateMany({ roomId: room._id }, { $set: { tag: '' } });
+      }
     } else {
       if (typeof addTag === 'string' && addTag.trim()) {
         const cleanTag = addTag.trim();
@@ -227,7 +238,14 @@ router.patch('/:id', async (req, res, next) => {
       }
       if (typeof removeTag === 'string' && removeTag.trim()) {
         const target = removeTag.trim().toLowerCase();
+        const removed = room.tags.filter((t) => t.toLowerCase() === target);
         room.tags = room.tags.filter((t) => t.toLowerCase() !== target);
+        if (removed.length > 0) {
+          await Issue.updateMany(
+            { roomId: room._id, tag: { $in: removed } },
+            { $set: { tag: '' } }
+          );
+        }
       }
     }
 
@@ -253,8 +271,8 @@ router.post('/:id/leave', async (req, res, next) => {
     await Promise.all([
       Room.findByIdAndUpdate(room._id, { $pull: { members: req.user.id } }),
       Issue.updateMany(
-        { roomId: room._id, assigneeId: req.user.id },
-        { $set: { assigneeId: null } }
+        { roomId: room._id, assignees: req.user.id },
+        { $pull: { assignees: req.user.id } }
       ),
     ]);
 
@@ -290,20 +308,21 @@ router.get('/:id/issues', async (req, res, next) => {
     if (typeof assigneeId === 'string' && assigneeId.trim()) {
       const val = assigneeId.trim();
       if (val === 'me') {
-        filter.assigneeId = req.user.id;
+        filter.assignees = req.user.id;
       } else if (val === 'unassigned') {
-        filter.assigneeId = null;
+        filter.assignees = { $size: 0 };
       } else {
         if (!mongoose.isObjectIdOrHexString(val)) {
-          return res.status(400).json({ error: 'Invalid assigneeId filter' });
+          return res.status(400).json({ error: 'Invalid assignee filter' });
         }
-        filter.assigneeId = val;
+        filter.assignees = val;
       }
     }
 
     const [issues, statsRows] = await Promise.all([
       Issue.find(filter)
-        .populate('assigneeId', '-passwordHash')
+        .populate('assignees', '-passwordHash')
+        .populate('blockedBy', 'title status')
         .populate('createdBy', '-passwordHash')
         .sort({ createdAt: -1 }),
       Issue.aggregate([
@@ -357,32 +376,67 @@ router.post('/:id/issues', async (req, res, next) => {
     const room = await loadAuthorizedRoom(req.params.id, req.user.id, res);
     if (!room) return;
 
-    const { title, description, status, tag, priority, blocked, blockerNote, checklist, assigneeId } =
-      req.body ?? {};
+    const {
+      title,
+      description,
+      status,
+      tag,
+      priority,
+      blocked,
+      blockerNote,
+      blockedBy,
+      checklist,
+      assignees,
+      assigneeId,
+    } = req.body ?? {};
 
-    if (assigneeId && !isRoomMember(room, assigneeId)) {
-      return res.status(400).json({ error: 'Assignee must be a member of this room' });
+    const rawAssignees = Array.isArray(assignees)
+      ? assignees
+      : assigneeId
+        ? [assigneeId]
+        : [];
+    const uniqueAssignees = [...new Set(rawAssignees.map((id) => String(id)).filter(Boolean))];
+    for (const id of uniqueAssignees) {
+      if (!isRoomMember(room, id)) {
+        return res.status(400).json({ error: 'All assignees must be members of this room' });
+      }
+    }
+
+    let validBlockedBy = null;
+    if (blockedBy) {
+      const prereq = await Issue.findOne({ _id: blockedBy, roomId: room._id });
+      if (!prereq) {
+        return res.status(400).json({ error: 'Blocking task must belong to this room' });
+      }
+      if (prereq.status === 'Done') {
+        return res.status(400).json({ error: 'Cannot be blocked by a task that is already Done' });
+      }
+      validBlockedBy = prereq._id;
     }
 
     const isDone = status === 'Done';
-    const isBlocked = isDone ? false : Boolean(blocked);
+    const isBlocked = isDone ? false : Boolean(blocked || validBlockedBy);
 
     const issue = await Issue.create({
       roomId: room._id,
       title,
       description,
       status,
-      tag,
+      tag: typeof tag === 'string' ? tag.trim() : '',
       priority,
       blocked: isBlocked,
       blockerNote: isBlocked ? blockerNote || '' : '',
+      blockedBy: isBlocked ? validBlockedBy : null,
       checklist: Array.isArray(checklist) ? checklist : [],
-      assigneeId: assigneeId || null,
+      assignees: uniqueAssignees,
       createdBy: req.user.id,
     });
 
-    await issue.populate('assigneeId', '-passwordHash');
-    await issue.populate('createdBy', '-passwordHash');
+    await issue.populate([
+      { path: 'assignees', select: '-passwordHash' },
+      { path: 'blockedBy', select: 'title status' },
+      { path: 'createdBy', select: '-passwordHash' },
+    ]);
     const json = issue.toJSON();
     json.commentCount = 0;
     return res.status(201).json({ issue: json });

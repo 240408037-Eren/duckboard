@@ -65,7 +65,7 @@ const roomSchema = new mongoose.Schema(
           maxLength: [24, 'Tag must be at most 24 characters'],
         },
       ],
-      default: () => [...DEFAULT_ROOM_TAGS],
+      default: [],
       validate: {
         validator: (arr) => Array.isArray(arr) && arr.length <= 12,
         message: 'A room can have at most 12 tags',

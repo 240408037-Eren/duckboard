@@ -68,7 +68,7 @@ export default function ProfilePage() {
             <DuckAvatar variant={avatar} size={64} label={user?.name || 'Duck avatar'} />
             <div>
               <h1>Duck Profile</h1>
-              <p className="navbar__subtitle">{user?.email}</p>
+              <p className="muted-text">{user?.email}</p>
             </div>
           </div>
 

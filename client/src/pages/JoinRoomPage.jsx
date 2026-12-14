@@ -11,6 +11,7 @@ export default function JoinRoomPage() {
   const { user, token } = useAuth();
 
   const [roomPreview, setRoomPreview] = useState(null);
+  const [alreadyMember, setAlreadyMember] = useState(false);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
@@ -33,6 +34,21 @@ export default function JoinRoomPage() {
 
     return () => controller.abort();
   }, [code]);
+
+  useEffect(() => {
+    if (!user || !roomPreview?.id) {
+      setAlreadyMember(false);
+      return;
+    }
+    const controller = new AbortController();
+    apiRequest('/api/rooms', { token, signal: controller.signal })
+      .then((data) => {
+        const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
+        setAlreadyMember(rooms.some((r) => String(r.id) === String(roomPreview.id)));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user, token, roomPreview?.id]);
 
   const handleJoin = async () => {
     setJoining(true);
@@ -62,15 +78,21 @@ export default function JoinRoomPage() {
 
       {roomPreview && (
         <>
-          <h1>You&apos;re invited to {roomPreview.title}</h1>
-          <p className="navbar__subtitle">
+          <h1>{alreadyMember ? `You're already in ${roomPreview.title}` : `You're invited to ${roomPreview.title}`}</h1>
+          <p className="muted-text">
             Join code: <code>{roomPreview.joinCode}</code>
           </p>
 
           {user ? (
-            <button type="button" className="btn btn--primary" onClick={handleJoin} disabled={joining}>
-              {joining ? 'Joining...' : 'Join Room Now'}
-            </button>
+            alreadyMember ? (
+              <Link to={`/rooms/${roomPreview.id}`} className="btn btn--primary">
+                Open Board
+              </Link>
+            ) : (
+              <button type="button" className="btn btn--primary" onClick={handleJoin} disabled={joining}>
+                {joining ? 'Joining...' : 'Join Room Now'}
+              </button>
+            )
           ) : (
             <div className="landing-cta">
               <Link to={`/login?redirect=${redirectParam}`} className="btn btn--primary">

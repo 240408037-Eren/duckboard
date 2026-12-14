@@ -34,6 +34,7 @@ export default function IssueDetailPage() {
           </div>
 
           <section className="panel issue-detail__panel">
+            <h1 className="sr-only">Issue Details</h1>
             <IssueEditor
               issueId={issueId}
               currentUser={user}

@@ -10,6 +10,11 @@ export function handleDbError(err, res) {
     return true;
   }
 
+  if (err.name === 'VersionError') {
+    res.status(409).json({ error: 'Issue was updated concurrently, please try again' });
+    return true;
+  }
+
   if (err.code === 11000) {
     const keys = Object.keys(err.keyPattern || {});
     let message = 'Duplicate value already exists';

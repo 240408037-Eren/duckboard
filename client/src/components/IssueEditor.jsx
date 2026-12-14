@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api/client.js';
 import DuckAvatar from './DuckAvatar.jsx';
 import DropdownMenu from './DropdownMenu.jsx';
@@ -55,7 +55,8 @@ export default function IssueEditor({
   const [assignees, setAssignees] = useState([]);
   const [checklist, setChecklist] = useState([]);
   const [newCheckText, setNewCheckText] = useState('');
-  const [dragIndex, setDragIndex] = useState(null);
+  const [savingChecklist, setSavingChecklist] = useState(false);
+  const checklistQueueRef = useRef(Promise.resolve());
 
   const [saving, setSaving] = useState(false);
   const [confirmDeleteIssue, setConfirmDeleteIssue] = useState(false);
@@ -97,15 +98,12 @@ export default function IssueEditor({
           setAssignees(rawAssignees.map((u) => String(u.id || u)));
         }
 
-        if (roomIssues.length > 0) {
-          setAvailablePrereqs(roomIssues.filter((i) => i.id !== issueId && i.status !== 'Done'));
-        } else if (data.room?.id) {
-          const roomData = await apiRequest(`/api/rooms/${data.room.id}/issues`, {
-            signal: controller.signal,
-          });
+        if (Array.isArray(data.roomIssues)) {
           setAvailablePrereqs(
-            (roomData.issues || []).filter((i) => i.id !== issueId && i.status !== 'Done')
+            data.roomIssues.filter((i) => i.id !== issueId && i.status !== 'Done')
           );
+        } else if (roomIssues.length > 0) {
+          setAvailablePrereqs(roomIssues.filter((i) => i.id !== issueId && i.status !== 'Done'));
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
@@ -144,28 +142,33 @@ export default function IssueEditor({
     );
   }
 
-  async function persistChecklist(nextList) {
-    const prevList = checklist;
+  function persistChecklist(nextList) {
     setChecklist(nextList);
-    try {
-      const payload = nextList.map((item) => ({
-        text: item.text,
-        done: Boolean(item.done),
-        priority: item.priority || 'Medium',
-      }));
-      const data = await apiRequest(`/api/issues/${issueId}`, {
-        method: 'PATCH',
-        body: { checklist: payload },
+    setSavingChecklist(true);
+    checklistQueueRef.current = checklistQueueRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const payload = nextList.map((item) => ({
+            text: item.text,
+            done: Boolean(item.done),
+            priority: item.priority || 'Medium',
+          }));
+          const data = await apiRequest(`/api/issues/${issueId}`, {
+            method: 'PATCH',
+            body: { checklist: payload },
+          });
+          if (data.issue) {
+            setIssue(data.issue);
+            setChecklist(Array.isArray(data.issue.checklist) ? data.issue.checklist : nextList);
+            onIssueUpdated?.(data.issue, data.unblockedCount || 0);
+          }
+        } catch (err) {
+          setError(err.message || 'Failed to update checklist.');
+        } finally {
+          setSavingChecklist(false);
+        }
       });
-      if (data.issue) {
-        setIssue(data.issue);
-        setChecklist(Array.isArray(data.issue.checklist) ? data.issue.checklist : nextList);
-        onIssueUpdated?.(data.issue, data.unblockedCount || 0);
-      }
-    } catch (err) {
-      setChecklist(prevList);
-      setError(err.message || 'Failed to update checklist.');
-    }
   }
 
   function handleAddCheckItem() {
@@ -181,18 +184,6 @@ export default function IssueEditor({
     const copy = [...checklist];
     const [moved] = copy.splice(index, 1);
     copy.splice(target, 0, moved);
-    persistChecklist(copy);
-  }
-
-  function handleDropCheckItem(dropIndex) {
-    if (dragIndex === null || dragIndex === dropIndex) {
-      setDragIndex(null);
-      return;
-    }
-    const copy = [...checklist];
-    const [moved] = copy.splice(dragIndex, 1);
-    copy.splice(dropIndex, 0, moved);
-    setDragIndex(null);
     persistChecklist(copy);
   }
 
@@ -477,15 +468,7 @@ export default function IssueEditor({
               {checklist.map((item, idx) => {
                 const itemPrio = item.priority || 'Medium';
                 return (
-                  <li
-                    key={`${idx}-${item.text}`}
-                    className="checklist-item"
-                    draggable
-                    onDragStart={() => setDragIndex(idx)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => handleDropCheckItem(idx)}
-                  >
-                    <span className="checklist-drag" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+                  <li key={`${idx}-${item.text}`} className="checklist-item">
                     <label className="checklist-item__label">
                       <input
                         type="checkbox"
@@ -569,7 +552,7 @@ export default function IssueEditor({
         </div>
 
         <div className="issue-editor__footer">
-          <button type="submit" className="btn btn--primary" disabled={saving}>
+          <button type="submit" className="btn btn--primary" disabled={saving || savingChecklist}>
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
 
@@ -599,7 +582,7 @@ export default function IssueEditor({
       <section className="comments-section">
         <h3>Comments ({comments.length})</h3>
         {comments.length === 0 ? (
-          <p className="navbar__subtitle">No comments yet.</p>
+          <p className="muted-text">No comments yet.</p>
         ) : (
           <ul className="comments-list">
             {comments.map((c) => {

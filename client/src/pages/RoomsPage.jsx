@@ -179,71 +179,86 @@ export default function RoomsPage() {
           <StatusBanner type="error" message={error} details={errorDetails} />
 
           {createOpen && (
-            <form className="panel rooms-create-sheet" onSubmit={handleCreateRoom}>
-              <div className="rooms-create-sheet__head">
-                <h2 className="panel__title">Create a Sprint / Jam Room</h2>
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  onClick={() => setCreateOpen(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-
-              <label className="field">
-                <span className="field__label">Room title</span>
-                <input
-                  type="text"
-                  className="input"
-                  placeholder="e.g. GMTK Game Jam 2026"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={80}
-                  required
-                />
-              </label>
-
-              <div className="field">
-                <span className="field__label">Starter template</span>
-                <div className="template-grid">
-                  {TEMPLATE_CARDS.map((tpl) => {
-                    const selected = template === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        className={`template-card ${selected ? 'template-card--active' : ''}`}
-                        onClick={() => setTemplate(tpl.id)}
-                      >
-                        <strong>{tpl.title}</strong>
-                        <span className="template-card__desc">{tpl.desc}</span>
-                        {tpl.tags.length > 0 && (
-                          <span className="template-card__tags">
-                            {tpl.tags.join(' · ')}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+            <div
+              className="modal-backdrop"
+              role="presentation"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setCreateOpen(false);
+              }}
+            >
+              <form className="panel modal-sheet rooms-create-sheet" onSubmit={handleCreateRoom}>
+                <div className="rooms-create-sheet__head">
+                  <h2 className="panel__title">Create a Sprint / Jam Room</h2>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => setCreateOpen(false)}
+                  >
+                    Close
+                  </button>
                 </div>
-              </div>
 
-              <div className="field">
-                <span className="field__label">Sprint deadline (optional)</span>
-                <DeadlinePicker value={deadline} onChange={setDeadline} />
-              </div>
+                <label className="field">
+                  <span className="field__label">Room title</span>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="e.g. GMTK Game Jam 2026"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    maxLength={80}
+                    required
+                  />
+                </label>
 
-              <div className="rooms-create-sheet__foot">
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={creating || !title.trim()}
-                >
-                  {creating ? 'Creating...' : 'Create & Open Board'}
-                </button>
-              </div>
-            </form>
+                <div className="field">
+                  <span className="field__label">Starter template</span>
+                  <div className="template-grid">
+                    {TEMPLATE_CARDS.map((tpl) => {
+                      const selected = template === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          className={`template-card ${selected ? 'template-card--active' : ''}`}
+                          onClick={() => setTemplate(tpl.id)}
+                        >
+                          <strong>{tpl.title}</strong>
+                          <span className="template-card__desc">{tpl.desc}</span>
+                          {tpl.tags.length > 0 && (
+                            <span className="template-card__tags">
+                              {tpl.tags.join(' · ')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="field">
+                  <span className="field__label">Sprint deadline (optional)</span>
+                  <DeadlinePicker value={deadline} onChange={setDeadline} />
+                </div>
+
+                <div className="rooms-create-sheet__foot">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setCreateOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--primary"
+                    disabled={creating || !title.trim()}
+                  >
+                    {creating ? 'Creating...' : 'Create & Open Board'}
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           <section className="rooms-list-section" aria-label="Active rooms">

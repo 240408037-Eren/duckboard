@@ -8,7 +8,7 @@
 
 ## 1. Project Overview & Setup Instructions
 
-DuckBoard is a sprint and jam room workspace built for small indie teams of 5–10 people. It combines shareable room join codes (`/join/:code`), starter room templates, a validated pinned resource bar, a 4-column Kanban board with quick-add, bidirectional (`<-` / `->`) and drag-and-drop moves, custom room discipline tags, issue priorities, blocker notes, checklists, a slide-over issue drawer, a live sprint countdown, issue detail comments, and duck avatar profiles.
+DuckBoard is a sprint and jam room workspace built for small indie teams of 5–10 people. It combines shareable room join codes (`/join/:code`), starter room templates, a validated pinned resource bar, a 4-column Kanban board with quick-add, directional stage moves and quick-jump stage dots, quick-access priority and multi-assignee popovers, custom room discipline tags, `blockedBy` dependency links with auto-unblock on `Done`, checklists, a slide-over issue drawer, a live sprint countdown, issue detail comments, and duck avatar profiles.
 
 ### Setup & Run
 1. Start MongoDB with Docker Compose at the repository root:
@@ -61,7 +61,8 @@ duckboard/
     │   ├── context/AuthContext.jsx      # Context + useReducer session state with AbortController
     │   ├── store/useBoardStore.js       # Zustand store for board search, tag, and blocked filters
     │   ├── components/                  # Navbar, Sidebar, ProtectedRoute, DuckLogo, DuckAvatar, BoardColumn,
-    │   │                                # IssueCard, IssueDrawer, QuickAddForm, FilterBar, PinnedLinksBar, StatusBanner
+    │   │                                # IssueCard, IssueDrawer, IssueEditor, QuickAddForm, FilterBar,
+    │   │                                # PinnedLinksBar, DeadlinePicker, DropdownMenu, StatusBanner
     │   ├── pages/                       # LandingPage, AuthPage, JoinRoomPage, RoomsPage,
     │   │                                # BoardPage, IssueDetailPage, ProfilePage
     │   ├── App.jsx                      # React Router routes wrapped in AuthProvider

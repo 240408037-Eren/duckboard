@@ -46,6 +46,7 @@ export default function RoomsPage() {
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [template, setTemplate] = useState('blank');
+  const [includeStarterTasks, setIncludeStarterTasks] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [joinCode, setJoinCode] = useState('');
@@ -91,6 +92,7 @@ export default function RoomsPage() {
           title: trimmed,
           deadline: deadline || null,
           template,
+          includeStarterTasks,
         },
       });
       if (data?.room?.id) {
@@ -236,6 +238,16 @@ export default function RoomsPage() {
                       );
                     })}
                   </div>
+                  {template !== 'blank' && (
+                    <label className="template-starter-check">
+                      <input
+                        type="checkbox"
+                        checked={includeStarterTasks}
+                        onChange={(e) => setIncludeStarterTasks(e.target.checked)}
+                      />
+                      <span>Include starter tasks (adds sample cards to the board)</span>
+                    </label>
+                  )}
                 </div>
 
                 <div className="field">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBoardStore } from '../store/useBoardStore.js';
+import { getTagStyle } from '../utils/tagColors.js';
 import DuckAvatar from './DuckAvatar.jsx';
 
 const PRIORITIES = [
@@ -38,20 +39,34 @@ export default function FilterBar({
   const resetFilters = useBoardStore((s) => s.resetFilters);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [memberMenuOpen, setMemberMenuOpen] = useState(false);
   const [newTag, setNewTag] = useState('');
   const [tagError, setTagError] = useState('');
   const [savingTag, setSavingTag] = useState(false);
+  const [confirmRemoveTag, setConfirmRemoveTag] = useState(null);
+  const [confirmClearTags, setConfirmClearTags] = useState(false);
   const menuRef = useRef(null);
+  const memberMenuRef = useRef(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !memberMenuOpen) return;
     function handleOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+      if (menuOpen && menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
+        setConfirmRemoveTag(null);
+        setConfirmClearTags(false);
+      }
+      if (memberMenuOpen && memberMenuRef.current && !memberMenuRef.current.contains(e.target)) {
+        setMemberMenuOpen(false);
       }
     }
     function handleKey(e) {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setMemberMenuOpen(false);
+        setConfirmRemoveTag(null);
+        setConfirmClearTags(false);
+      }
     }
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
@@ -59,7 +74,7 @@ export default function FilterBar({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, memberMenuOpen]);
 
   const hasFilters = Boolean(
     q.trim() || tag || blockedOnly || assigneeId || priority || sort !== 'newest'
@@ -103,43 +118,86 @@ export default function FilterBar({
         aria-label="Search issues"
       />
 
-      {members.length > 0 && (
-        <div className="member-strip" role="group" aria-label="Filter by member">
-          <button
-            type="button"
-            className={`member-strip__pill ${assigneeId === '' ? 'is-active' : ''}`}
-            onClick={() => useBoardStore.setState({ assigneeId: '' })}
-          >
-            All
-          </button>
-          {members.map((m) => {
-            const isMe = currentUserId && String(m.id) === String(currentUserId);
-            const active = assigneeId === m.id || (isMe && assigneeId === 'me');
-            return (
+      {members.length > 0 && (() => {
+        const meMember = members.find((m) => currentUserId && String(m.id) === String(currentUserId));
+        const selectedMember = members.find((m) => String(m.id) === String(assigneeId));
+        const youActive = Boolean(
+          meMember && (assigneeId === meMember.id || assigneeId === 'me')
+        );
+        return (
+          <div className="member-strip" role="group" aria-label="Filter by member">
+            <button
+              type="button"
+              className={`member-strip__pill ${assigneeId === '' ? 'is-active' : ''}`}
+              onClick={() => useBoardStore.setState({ assigneeId: '' })}
+            >
+              All
+            </button>
+            {meMember && (
               <button
-                key={m.id}
                 type="button"
-                className={`member-strip__avatar ${active ? 'is-active' : ''}`}
-                onClick={() => setAssigneeId(m.id)}
-                title={isMe ? `${m.name} (You)` : m.name}
-                aria-pressed={active}
+                className={`member-strip__avatar ${youActive ? 'is-active' : ''}`}
+                onClick={() => setAssigneeId(meMember.id)}
+                title={`${meMember.name} (You)`}
+                aria-pressed={youActive}
               >
-                <DuckAvatar variant={m.avatar} size={22} label={m.name} />
-                {isMe && <span className="member-strip__you">You</span>}
+                <DuckAvatar variant={meMember.avatar} size={20} label={meMember.name} />
+                <span className="member-strip__you">You</span>
               </button>
-            );
-          })}
-          <button
-            type="button"
-            className={`member-strip__pill ${assigneeId === 'unassigned' ? 'is-active' : ''}`}
-            onClick={() => setAssigneeId('unassigned')}
-            title="Show unassigned tasks"
-            aria-pressed={assigneeId === 'unassigned'}
-          >
-            Unassigned
-          </button>
-        </div>
-      )}
+            )}
+            <button
+              type="button"
+              className={`member-strip__pill ${assigneeId === 'unassigned' ? 'is-active' : ''}`}
+              onClick={() => setAssigneeId('unassigned')}
+              title="Show unassigned tasks"
+              aria-pressed={assigneeId === 'unassigned'}
+            >
+              Unassigned
+            </button>
+            <div className="member-picker-wrap" ref={memberMenuRef}>
+              <button
+                type="button"
+                className={`member-strip__stack-btn ${selectedMember && !youActive ? 'is-active' : ''}`}
+                onClick={() => setMemberMenuOpen((prev) => !prev)}
+                aria-expanded={memberMenuOpen}
+                title="Choose member"
+              >
+                <span className="avatar-stack">
+                  {members.slice(0, 3).map((m) => (
+                    <span key={m.id} className="avatar-stack__item">
+                      <DuckAvatar variant={m.avatar} size={20} label={m.name} />
+                    </span>
+                  ))}
+                </span>
+                <span>{selectedMember && !youActive ? selectedMember.name : 'Members'}</span>
+              </button>
+              {memberMenuOpen && (
+                <div className="member-picker-menu" role="menu" aria-label="Team members">
+                  {members.map((m) => {
+                    const isMe = currentUserId && String(m.id) === String(currentUserId);
+                    const active = assigneeId === m.id || (isMe && assigneeId === 'me');
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="menuitem"
+                        className={`member-picker-menu__item ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setAssigneeId(m.id);
+                          setMemberMenuOpen(false);
+                        }}
+                      >
+                        <DuckAvatar variant={m.avatar} size={22} label={m.name} />
+                        <span>{isMe ? `${m.name} (You)` : m.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {tags.length > 0 && (
         <div className="filter-bar__tags" role="group" aria-label="Filter by tag">
@@ -157,6 +215,7 @@ export default function FilterBar({
                 key={item}
                 type="button"
                 className={`tag-pill tag-pill--${slugifyTag(item)} ${active ? 'is-active' : ''}`}
+                style={getTagStyle(item)}
                 onClick={() => setTag(item)}
                 aria-pressed={active}
               >
@@ -230,26 +289,58 @@ export default function FilterBar({
               <div className="filter-popover__row-head">
                 <span className="field__label">Room Tags ({tags.length}/12)</span>
                 {tags.length > 0 && onClearAllTags && (
-                  <button
-                    type="button"
-                    className="btn-link btn-link--danger"
-                    onClick={onClearAllTags}
-                  >
-                    Clear all
-                  </button>
+                  confirmClearTags ? (
+                    <span className="tag-confirm-inline">
+                      <button
+                        type="button"
+                        className="btn-link btn-link--danger"
+                        onClick={() => {
+                          setConfirmClearTags(false);
+                          onClearAllTags();
+                        }}
+                      >
+                        Confirm clear
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => setConfirmClearTags(false)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-link btn-link--danger"
+                      onClick={() => {
+                        setConfirmRemoveTag(null);
+                        setConfirmClearTags(true);
+                      }}
+                    >
+                      Clear all
+                    </button>
+                  )
                 )}
               </div>
 
               {tags.length > 0 && (
                 <div className="manage-tags-list">
                   {tags.map((item) => (
-                    <span key={item} className={`tag-pill tag-pill--${slugifyTag(item)}`}>
+                    <span
+                      key={item}
+                      className={`tag-pill tag-pill--${slugifyTag(item)}`}
+                      style={getTagStyle(item)}
+                    >
                       <span>{item}</span>
                       {onRemoveTag && (
                         <button
                           type="button"
                           className="tag-pill__remove"
-                          onClick={() => onRemoveTag(item)}
+                          onClick={() => {
+                            setConfirmClearTags(false);
+                            setConfirmRemoveTag(item);
+                          }}
                           aria-label={`Remove tag ${item}`}
                         >
                           ×
@@ -257,6 +348,32 @@ export default function FilterBar({
                       )}
                     </span>
                   ))}
+                </div>
+              )}
+
+              {confirmRemoveTag && onRemoveTag && (
+                <div className="tag-delete-confirm">
+                  <span>Delete tag &ldquo;{confirmRemoveTag}&rdquo; from room?</span>
+                  <div className="tag-delete-confirm__actions">
+                    <button
+                      type="button"
+                      className="btn btn--danger btn--xs"
+                      onClick={() => {
+                        const target = confirmRemoveTag;
+                        setConfirmRemoveTag(null);
+                        onRemoveTag(target);
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--xs"
+                      onClick={() => setConfirmRemoveTag(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               )}
 

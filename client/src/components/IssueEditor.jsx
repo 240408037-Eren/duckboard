@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api/client.js';
+import { getIssueTags, getTagStyle } from '../utils/tagColors.js';
 import DuckAvatar from './DuckAvatar.jsx';
 import DropdownMenu from './DropdownMenu.jsx';
 import StatusBanner from './StatusBanner.jsx';
@@ -27,6 +28,16 @@ function nextCheckPriority(current) {
   return CHECK_PRIORITIES[(idx + 1) % CHECK_PRIORITIES.length];
 }
 
+const CHECK_PRIO_WEIGHT = { High: 3, Medium: 2, Low: 1 };
+
+function sortChecklistByPriority(list) {
+  return [...list].sort(
+    (a, b) =>
+      (CHECK_PRIO_WEIGHT[b.priority || 'Medium'] || 2) -
+      (CHECK_PRIO_WEIGHT[a.priority || 'Medium'] || 2)
+  );
+}
+
 export default function IssueEditor({
   issueId,
   roomIssues = [],
@@ -47,7 +58,7 @@ export default function IssueEditor({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('To Do');
-  const [tag, setTag] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
   const [priority, setPriority] = useState('Medium');
   const [blocked, setBlocked] = useState(false);
   const [blockedBy, setBlockedBy] = useState('');
@@ -59,6 +70,7 @@ export default function IssueEditor({
   const checklistQueueRef = useRef(Promise.resolve());
 
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [confirmDeleteIssue, setConfirmDeleteIssue] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -88,12 +100,14 @@ export default function IssueEditor({
           setTitle(data.issue.title || '');
           setDescription(data.issue.description || '');
           setStatus(data.issue.status || 'To Do');
-          setTag(data.issue.tag || '');
+          setSelectedTags(getIssueTags(data.issue));
           setPriority(data.issue.priority || 'Medium');
           setBlocked(Boolean(data.issue.blocked));
           setBlockedBy(data.issue.blockedBy?.id || data.issue.blockedBy || '');
           setBlockerNote(data.issue.blockerNote || '');
-          setChecklist(Array.isArray(data.issue.checklist) ? data.issue.checklist : []);
+          setChecklist(
+            sortChecklistByPriority(Array.isArray(data.issue.checklist) ? data.issue.checklist : [])
+          );
           const rawAssignees = Array.isArray(data.issue.assignees) ? data.issue.assignees : [];
           setAssignees(rawAssignees.map((u) => String(u.id || u)));
         }
@@ -120,7 +134,7 @@ export default function IssueEditor({
 
   const members = Array.isArray(room?.members) ? room.members : [];
   const roomTags = Array.isArray(room?.tags) ? room.tags : [];
-  const tagChoices = tag && !roomTags.includes(tag) ? [tag, ...roomTags] : roomTags;
+  const tagChoices = [...new Set([...roomTags, ...selectedTags])];
   const isOwner = Boolean(room && currentUser && String(room.ownerId) === String(currentUser.id));
   const creatorId = issue?.createdBy?.id || issue?.createdBy;
   const isCreator = Boolean(creatorId && currentUser && String(creatorId) === String(currentUser.id));
@@ -160,7 +174,6 @@ export default function IssueEditor({
           });
           if (data.issue) {
             setIssue(data.issue);
-            setChecklist(Array.isArray(data.issue.checklist) ? data.issue.checklist : nextList);
             onIssueUpdated?.(data.issue, data.unblockedCount || 0);
           }
         } catch (err) {
@@ -175,16 +188,29 @@ export default function IssueEditor({
     const trimmed = newCheckText.trim();
     if (!trimmed || checklist.length >= 10) return;
     setNewCheckText('');
-    persistChecklist([...checklist, { text: trimmed, done: false, priority: 'Medium' }]);
+    persistChecklist(
+      sortChecklistByPriority([...checklist, { text: trimmed, done: false, priority: 'Medium' }])
+    );
   }
 
   function handleMoveCheckItem(index, delta) {
     const target = index + delta;
     if (target < 0 || target >= checklist.length) return;
+    const curPrio = checklist[index]?.priority || 'Medium';
+    const targetPrio = checklist[target]?.priority || 'Medium';
+    if (curPrio !== targetPrio) return;
     const copy = [...checklist];
     const [moved] = copy.splice(index, 1);
     copy.splice(target, 0, moved);
     persistChecklist(copy);
+  }
+
+  function toggleIssueTag(item) {
+    setSelectedTags((prev) => {
+      if (prev.includes(item)) return prev.filter((t) => t !== item);
+      if (prev.length >= 6) return prev;
+      return [...prev, item];
+    });
   }
 
   async function handleSave(e) {
@@ -206,7 +232,8 @@ export default function IssueEditor({
           title: trimmedTitle,
           description,
           status,
-          tag,
+          tags: selectedTags,
+          tag: selectedTags[0] || '',
           priority,
           blocked: isBlocked,
           blockedBy: isBlocked && blockedBy ? blockedBy : null,
@@ -229,6 +256,8 @@ export default function IssueEditor({
             ? `Saved! Auto-unblocked ${data.unblockedCount} waiting task(s).`
             : 'Saved changes.'
         );
+        setJustSaved(true);
+        setTimeout(() => setJustSaved(false), 2500);
         onIssueUpdated?.(data.issue, data.unblockedCount || 0);
       }
     } catch (err) {
@@ -371,15 +400,28 @@ export default function IssueEditor({
           </div>
 
           <div className="field">
-            <span className="field__label">Tag</span>
-            <DropdownMenu
-              value={tag}
-              onChange={setTag}
-              options={[
-                { value: '', label: 'No tag' },
-                ...tagChoices.map((t) => ({ value: t, label: t })),
-              ]}
-            />
+            <span className="field__label">Tags ({selectedTags.length}/6)</span>
+            <div className="tag-picker-grid">
+              {tagChoices.length === 0 ? (
+                <span className="muted-text">No room tags yet.</span>
+              ) : (
+                tagChoices.map((t) => {
+                  const active = selectedTags.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`tag-pill tag-pill--selectable ${active ? 'is-active' : ''}`}
+                      style={getTagStyle(t)}
+                      onClick={() => toggleIssueTag(t)}
+                      aria-pressed={active}
+                    >
+                      {t}
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
 
@@ -487,8 +529,10 @@ export default function IssueEditor({
                         className={`check-prio-btn check-prio-btn--${itemPrio.toLowerCase()}`}
                         onClick={() =>
                           persistChecklist(
-                            checklist.map((c, i) =>
-                              i === idx ? { ...c, priority: nextCheckPriority(itemPrio) } : c
+                            sortChecklistByPriority(
+                              checklist.map((c, i) =>
+                                i === idx ? { ...c, priority: nextCheckPriority(itemPrio) } : c
+                              )
                             )
                           )
                         }
@@ -499,18 +543,21 @@ export default function IssueEditor({
                       <button
                         type="button"
                         className="btn-icon"
-                        disabled={idx === 0}
+                        disabled={idx === 0 || (checklist[idx - 1]?.priority || 'Medium') !== itemPrio}
                         onClick={() => handleMoveCheckItem(idx, -1)}
-                        aria-label="Move item up"
+                        aria-label="Move item up within priority"
                       >
                         ↑
                       </button>
                       <button
                         type="button"
                         className="btn-icon"
-                        disabled={idx === checklist.length - 1}
+                        disabled={
+                          idx === checklist.length - 1 ||
+                          (checklist[idx + 1]?.priority || 'Medium') !== itemPrio
+                        }
                         onClick={() => handleMoveCheckItem(idx, 1)}
-                        aria-label="Move item down"
+                        aria-label="Move item down within priority"
                       >
                         ↓
                       </button>
@@ -553,7 +600,7 @@ export default function IssueEditor({
 
         <div className="issue-editor__footer">
           <button type="submit" className="btn btn--primary" disabled={saving || savingChecklist}>
-            {saving ? 'Saving...' : 'Save Changes'}
+            {saving ? 'Saving...' : justSaved ? 'Saved ✓' : 'Save Changes'}
           </button>
 
           {canDelete && !confirmDeleteIssue && (

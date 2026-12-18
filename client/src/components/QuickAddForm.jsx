@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getTagStyle } from '../utils/tagColors.js';
 import DropdownMenu from './DropdownMenu.jsx';
 import DuckAvatar from './DuckAvatar.jsx';
 
@@ -11,36 +12,49 @@ const PRIORITIES = [
 
 export default function QuickAddForm({ tags = [], members = [], initialStatus = 'To Do', onAdd }) {
   const [title, setTitle] = useState('');
-  const [tag, setTag] = useState(tags[0] || '');
+  const [selectedTags, setSelectedTags] = useState(tags.length > 0 ? [tags[0]] : []);
   const [priority, setPriority] = useState('Medium');
   const [assignees, setAssignees] = useState([]);
+  const [tagOpen, setTagOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const didInitTag = useRef(tags.length > 0);
   const inputRef = useRef(null);
+  const tagRef = useRef(null);
   const assignRef = useRef(null);
 
   useEffect(() => {
     if (tags.length === 0) {
-      setTag('');
+      setSelectedTags([]);
     } else if (!didInitTag.current) {
       didInitTag.current = true;
-      setTag(tags[0]);
-    } else if (tag && !tags.includes(tag)) {
-      setTag(tags[0]);
+      setSelectedTags([tags[0]]);
+    } else {
+      setSelectedTags((prev) => prev.filter((t) => tags.includes(t)));
     }
-  }, [tags, tag]);
+  }, [tags]);
 
   useEffect(() => {
-    if (!assignOpen) return;
+    if (!assignOpen && !tagOpen) return;
     function handleOutside(e) {
-      if (assignRef.current && !assignRef.current.contains(e.target)) {
+      if (assignOpen && assignRef.current && !assignRef.current.contains(e.target)) {
         setAssignOpen(false);
+      }
+      if (tagOpen && tagRef.current && !tagRef.current.contains(e.target)) {
+        setTagOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [assignOpen]);
+  }, [assignOpen, tagOpen]);
+
+  function toggleTag(item) {
+    setSelectedTags((prev) => {
+      if (prev.includes(item)) return prev.filter((t) => t !== item);
+      if (prev.length >= 6) return prev;
+      return [...prev, item];
+    });
+  }
 
   function toggleAssignee(id) {
     const idStr = String(id);
@@ -58,7 +72,8 @@ export default function QuickAddForm({ tags = [], members = [], initialStatus = 
     try {
       await onAdd({
         title: trimmed,
-        tag,
+        tags: selectedTags,
+        tag: selectedTags[0] || '',
         priority,
         assignees,
         status: initialStatus,
@@ -66,16 +81,12 @@ export default function QuickAddForm({ tags = [], members = [], initialStatus = 
       setTitle('');
       setAssignees([]);
       setAssignOpen(false);
+      setTagOpen(false);
       inputRef.current?.focus();
     } finally {
       setSubmitting(false);
     }
   }
-
-  const tagOptions = [
-    { value: '', label: 'No tag' },
-    ...tags.map((item) => ({ value: item, label: item })),
-  ];
 
   return (
     <form className="quick-add" onSubmit={handleSubmit}>
@@ -91,12 +102,42 @@ export default function QuickAddForm({ tags = [], members = [], initialStatus = 
       />
       <div className="quick-add__row">
         {tags.length > 0 && (
-          <DropdownMenu
-            value={tag}
-            onChange={setTag}
-            options={tagOptions}
-            label="Tag"
-          />
+          <div className="quick-add__assign-wrap" ref={tagRef}>
+            <button
+              type="button"
+              className={`btn btn--ghost quick-add__assign-btn ${selectedTags.length > 0 ? 'is-active' : ''}`}
+              onClick={() => setTagOpen((prev) => !prev)}
+              title="Select tags (up to 6)"
+            >
+              {selectedTags.length === 0
+                ? 'No tag'
+                : selectedTags.length === 1
+                  ? selectedTags[0]
+                  : `${selectedTags[0]} +${selectedTags.length - 1}`}
+            </button>
+
+            {tagOpen && (
+              <div className="card-popover card-popover--left" role="dialog" aria-label="Select tags">
+                <div className="card-popover__title">Tags ({selectedTags.length}/6)</div>
+                {tags.map((item) => {
+                  const checked = selectedTags.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`card-popover__item ${checked ? 'is-selected' : ''}`}
+                      onClick={() => toggleTag(item)}
+                    >
+                      <span className="tag-pill" style={getTagStyle(item)}>
+                        {item}
+                      </span>
+                      {checked && <span className="card-popover__check">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
         <DropdownMenu
           value={priority}

@@ -139,9 +139,10 @@ router.get('/', async (req, res, next) => {
 // POST /api/rooms - create a new room with optional starter template
 router.post('/', async (req, res, next) => {
   try {
-    const { title, deadline, template } = req.body ?? {};
+    const { title, deadline, template, includeStarterTasks } = req.body ?? {};
     const joinCode = await generateUniqueJoinCode();
     const chosenTemplate = typeof template === 'string' ? ROOM_TEMPLATES[template] : null;
+    const shouldSeedTasks = includeStarterTasks !== false;
 
     const room = await Room.create({
       title,
@@ -152,10 +153,11 @@ router.post('/', async (req, res, next) => {
       members: [req.user.id],
     });
 
-    if (chosenTemplate) {
+    if (chosenTemplate && shouldSeedTasks) {
       await Issue.create(
         chosenTemplate.issues.map((item) => ({
           ...item,
+          tags: item.tag ? [item.tag] : [],
           roomId: room._id,
           createdBy: req.user.id,
         }))
@@ -165,8 +167,11 @@ router.post('/', async (req, res, next) => {
     await room.populate('members', '-passwordHash');
     const json = room.toJSON();
     json.issueStats = {
-      total: chosenTemplate ? chosenTemplate.issues.length : 0,
-      done: chosenTemplate ? chosenTemplate.issues.filter((i) => i.status === 'Done').length : 0,
+      total: chosenTemplate && shouldSeedTasks ? chosenTemplate.issues.length : 0,
+      done:
+        chosenTemplate && shouldSeedTasks
+          ? chosenTemplate.issues.filter((i) => i.status === 'Done').length
+          : 0,
       blocked: 0,
     };
 
@@ -230,11 +235,15 @@ router.patch('/:id', async (req, res, next) => {
         (prev) => !cleanedTags.some((next) => next.toLowerCase() === prev.toLowerCase())
       );
       if (cleanedTags.length === 0) {
-        await Issue.updateMany({ roomId: room._id }, { $set: { tag: '' } });
+        await Issue.updateMany({ roomId: room._id }, { $set: { tag: '', tags: [] } });
       } else if (removedTags.length > 0) {
         await Issue.updateMany(
           { roomId: room._id, tag: { $in: removedTags } },
           { $set: { tag: '' } }
+        );
+        await Issue.updateMany(
+          { roomId: room._id, tags: { $in: removedTags } },
+          { $pull: { tags: { $in: removedTags } } }
         );
       }
     } else {
@@ -253,6 +262,10 @@ router.patch('/:id', async (req, res, next) => {
           await Issue.updateMany(
             { roomId: room._id, tag: { $in: removed } },
             { $set: { tag: '' } }
+          );
+          await Issue.updateMany(
+            { roomId: room._id, tags: { $in: removed } },
+            { $pull: { tags: { $in: removed } } }
           );
         }
       }
@@ -306,7 +319,11 @@ router.get('/:id/issues', async (req, res, next) => {
       filter.$or = [{ title: rx }, { description: rx }];
     }
     if (typeof tag === 'string' && tag.trim()) {
-      filter.tag = tag.trim();
+      const cleanTag = tag.trim();
+      filter.$and = [
+        ...(filter.$and || []),
+        { $or: [{ tag: cleanTag }, { tags: cleanTag }] },
+      ];
     }
     if (blocked === 'true') {
       filter.blocked = true;
@@ -390,6 +407,7 @@ router.post('/:id/issues', async (req, res, next) => {
       description,
       status,
       tag,
+      tags,
       priority,
       blocked,
       blockerNote,
@@ -426,12 +444,27 @@ router.post('/:id/issues', async (req, res, next) => {
     const isDone = status === 'Done';
     const isBlocked = isDone ? false : Boolean(blocked || validBlockedBy);
 
+    const rawTags = Array.isArray(tags)
+      ? tags
+      : typeof tag === 'string' && tag.trim()
+        ? [tag]
+        : [];
+    const uniqueTags = [];
+    for (const raw of rawTags) {
+      if (typeof raw !== 'string') continue;
+      const t = raw.trim();
+      if (t && !uniqueTags.some((x) => x.toLowerCase() === t.toLowerCase())) {
+        uniqueTags.push(t);
+      }
+    }
+
     const issue = await Issue.create({
       roomId: room._id,
       title,
       description,
       status,
-      tag: typeof tag === 'string' ? tag.trim() : '',
+      tag: uniqueTags[0] || '',
+      tags: uniqueTags,
       priority,
       blocked: isBlocked,
       blockerNote: isBlocked ? blockerNote || '' : '',

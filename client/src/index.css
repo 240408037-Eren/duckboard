@@ -2998,7 +2998,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   .mobile-quick-add-sheet {
     margin: 0;
   }
+}
 
+@media (max-width: 1120px) {
   .filter-bar {
     position: relative;
   }
@@ -3047,4 +3049,172 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     max-width: 100vw;
     overflow: hidden;
   }
+}
+
+/* AuthPage brand text & password reveal toggle */
+.auth-brand-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.password-field input::-ms-reveal,
+.password-field input::-ms-clear {
+  display: none;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.password-toggle:hover {
+  color: var(--text);
+}
+
+/* Room creation starter tasks checkbox */
+.template-starter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* Member picker dropdown in FilterBar */
+.member-picker-wrap {
+  position: relative;
+}
+
+.member-strip__stack-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elev);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.member-strip__stack-btn.is-active,
+.member-strip__stack-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.member-picker-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 45;
+  min-width: 210px;
+  padding: 6px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.member-picker-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.member-picker-menu__item:hover,
+.member-picker-menu__item.is-active {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--accent);
+}
+
+/* Room tag delete confirmation */
+.tag-confirm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-delete-confirm {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.tag-delete-confirm__actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.btn--xs {
+  padding: 3px 9px;
+  font-size: 0.78rem;
+}
+
+/* Multi-tag picker in IssueEditor */
+.tag-picker-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-pill--selectable {
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.tag-pill--selectable.is-active {
+  opacity: 1;
+  box-shadow: 0 0 0 1px currentColor;
 }

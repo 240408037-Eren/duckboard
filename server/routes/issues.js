@@ -16,6 +16,7 @@ const EDITABLE_ISSUE_FIELDS = [
   'description',
   'status',
   'tag',
+  'tags',
   'priority',
   'blocked',
   'blockerNote',
@@ -152,8 +153,30 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       }
     }
 
+    if (Object.prototype.hasOwnProperty.call(body, 'tags')) {
+      if (!Array.isArray(body.tags)) {
+        return res.status(400).json({ error: 'tags must be an array of strings' });
+      }
+      const uniqueTags = [];
+      for (const raw of body.tags) {
+        if (typeof raw !== 'string') continue;
+        const t = raw.trim();
+        if (t && !uniqueTags.some((x) => x.toLowerCase() === t.toLowerCase())) {
+          uniqueTags.push(t);
+        }
+      }
+      issue.tags = uniqueTags;
+      issue.tag = uniqueTags[0] || '';
+    } else if (Object.prototype.hasOwnProperty.call(body, 'tag')) {
+      const cleanTag = typeof body.tag === 'string' ? body.tag.trim() : '';
+      issue.tag = cleanTag;
+      issue.tags = cleanTag ? [cleanTag] : [];
+    }
+
     for (const field of EDITABLE_ISSUE_FIELDS) {
-      if (field === 'assignees' || field === 'blockedBy') continue;
+      if (field === 'assignees' || field === 'blockedBy' || field === 'tag' || field === 'tags') {
+        continue;
+      }
       if (Object.prototype.hasOwnProperty.call(body, field)) {
         issue[field] = body[field];
       }

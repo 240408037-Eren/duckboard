@@ -63,6 +63,21 @@ const issueSchema = new mongoose.Schema(
       maxLength: [24, 'Tag must be at most 24 characters'],
       default: '',
     },
+    tags: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          minLength: [1, 'Tag must be at least 1 character'],
+          maxLength: [24, 'Tag must be at most 24 characters'],
+        },
+      ],
+      default: [],
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.length <= 6,
+        message: 'An issue can have at most 6 tags',
+      },
+    },
     priority: {
       type: String,
       enum: {

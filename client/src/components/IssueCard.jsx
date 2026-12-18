@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getIssueTags, getTagStyle } from '../utils/tagColors.js';
 import DuckAvatar from './DuckAvatar.jsx';
 import DropdownMenu from './DropdownMenu.jsx';
 
@@ -39,6 +40,7 @@ export default function IssueCard({
     issue.blockedBy?.id || issue.blockedBy || ''
   );
   const [blockNoteInput, setBlockNoteInput] = useState(issue.blockerNote || '');
+  const [blockSearch, setBlockSearch] = useState('');
 
   const cardRef = useRef(null);
 
@@ -67,7 +69,7 @@ export default function IssueCard({
       ? STATUSES[currentIndex + 1]
       : null;
 
-  const tagSlug = issue.tag ? issue.tag.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
+  const issueTags = getIssueTags(issue);
   const prioritySlug = (issue.priority || 'Medium').toLowerCase();
   const assignees = Array.isArray(issue.assignees)
     ? issue.assignees.filter((a) => a && typeof a === 'object')
@@ -113,7 +115,14 @@ export default function IssueCard({
     >
       <div className="issue-card__top">
         <div className="issue-card__badges">
-          {issue.tag && <span className={`tag-pill tag-pill--${tagSlug}`}>{issue.tag}</span>}
+          {issueTags.map((t) => {
+            const slug = t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            return (
+              <span key={t} className={`tag-pill tag-pill--${slug}`} style={getTagStyle(t)}>
+                {t}
+              </span>
+            );
+          })}
           <button
             type="button"
             className={`priority-pill priority-pill--${prioritySlug} priority-pill--btn`}
@@ -176,23 +185,40 @@ export default function IssueCard({
           <div className="card-popover__title">
             {issue.blocked ? 'Edit Blocker' : 'What does this wait on?'}
           </div>
-          {prereqChoices.length > 0 && (
-            <div className="field">
-              <span className="field__label">Opens after task</span>
-              <DropdownMenu
-                value={selectedBlockedBy}
-                onChange={setSelectedBlockedBy}
-                options={[
-                  { value: '', label: 'None (manual note)' },
-                  ...prereqChoices.map((p) => ({
-                    value: p.id,
-                    label: p.title,
-                    dot: STATUS_DOTS[p.status],
-                  })),
-                ]}
-              />
-            </div>
-          )}
+          {prereqChoices.length > 0 && (() => {
+            const qLower = blockSearch.trim().toLowerCase();
+            const filteredPrereqs = prereqChoices.filter(
+              (p) =>
+                !qLower ||
+                String(p.id) === String(selectedBlockedBy) ||
+                p.title.toLowerCase().includes(qLower)
+            );
+            return (
+              <div className="field">
+                <span className="field__label">Opens after task</span>
+                <input
+                  type="search"
+                  className="input"
+                  placeholder="Search tasks..."
+                  value={blockSearch}
+                  onChange={(e) => setBlockSearch(e.target.value)}
+                  aria-label="Search blocking tasks"
+                />
+                <DropdownMenu
+                  value={selectedBlockedBy}
+                  onChange={setSelectedBlockedBy}
+                  options={[
+                    { value: '', label: 'None (manual note)' },
+                    ...filteredPrereqs.map((p) => ({
+                      value: p.id,
+                      label: p.title,
+                      dot: STATUS_DOTS[p.status],
+                    })),
+                  ]}
+                />
+              </div>
+            );
+          })()}
           <input
             type="text"
             className="input"

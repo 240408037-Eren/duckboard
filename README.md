@@ -3,6 +3,7 @@
 **Team:** Eren Ozan Yazar (`240408037`), Faruk Tonyalı (`240408009`), Ömer Asaf Gültekin (`230408035`)  
 **Course:** CMP309 Web Programming (Fall 2026)  
 **Instructor:** Ali Daghighi  
+**Repository:** https://github.com/240408037-Eren/duckboard  
 
 ---
 

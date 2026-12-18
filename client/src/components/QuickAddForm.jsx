@@ -9,19 +9,23 @@ const PRIORITIES = [
   { value: 'Critical', label: 'Critical', dot: '#ef4444' },
 ];
 
-export default function QuickAddForm({ tags = [], members = [], onAdd }) {
+export default function QuickAddForm({ tags = [], members = [], initialStatus = 'To Do', onAdd }) {
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState(tags[0] || '');
   const [priority, setPriority] = useState('Medium');
   const [assignees, setAssignees] = useState([]);
   const [assignOpen, setAssignOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const didInitTag = useRef(tags.length > 0);
   const inputRef = useRef(null);
   const assignRef = useRef(null);
 
   useEffect(() => {
     if (tags.length === 0) {
       setTag('');
+    } else if (!didInitTag.current) {
+      didInitTag.current = true;
+      setTag(tags[0]);
     } else if (tag && !tags.includes(tag)) {
       setTag(tags[0]);
     }
@@ -57,7 +61,7 @@ export default function QuickAddForm({ tags = [], members = [], onAdd }) {
         tag,
         priority,
         assignees,
-        status: 'To Do',
+        status: initialStatus,
       });
       setTitle('');
       setAssignees([]);

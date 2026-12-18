@@ -216,6 +216,7 @@ router.patch('/:id', async (req, res, next) => {
     if (regenerateCode === true) room.joinCode = await generateUniqueJoinCode();
 
     if (Array.isArray(tags)) {
+      const previousTags = Array.isArray(room.tags) ? [...room.tags] : [];
       const cleanedTags = [];
       for (const raw of tags) {
         if (typeof raw !== 'string') continue;
@@ -225,8 +226,16 @@ router.patch('/:id', async (req, res, next) => {
         }
       }
       room.tags = cleanedTags;
+      const removedTags = previousTags.filter(
+        (prev) => !cleanedTags.some((next) => next.toLowerCase() === prev.toLowerCase())
+      );
       if (cleanedTags.length === 0) {
         await Issue.updateMany({ roomId: room._id }, { $set: { tag: '' } });
+      } else if (removedTags.length > 0) {
+        await Issue.updateMany(
+          { roomId: room._id, tag: { $in: removedTags } },
+          { $set: { tag: '' } }
+        );
       }
     } else {
       if (typeof addTag === 'string' && addTag.trim()) {

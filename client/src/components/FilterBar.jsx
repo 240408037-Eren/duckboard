@@ -265,7 +265,7 @@ export default function FilterBar({
                   <input
                     type="text"
                     className="input filter-bar__tag-input"
-                    placeholder="Add tag (max 24)..."
+                    placeholder="Add tag..."
                     value={newTag}
                     maxLength={25}
                     onChange={(e) => {

@@ -65,6 +65,7 @@ export default function BoardPage() {
   const [room, setRoom] = useState(null);
   const [roomError, setRoomError] = useState('');
   const [issues, setIssues] = useState([]);
+  const [allRoomIssues, setAllRoomIssues] = useState([]);
   const [roomStats, setRoomStats] = useState({ total: 0, done: 0, blocked: 0 });
   const [loading, setLoading] = useState(true);
   const [drawerIssueId, setDrawerIssueId] = useState(null);
@@ -84,6 +85,10 @@ export default function BoardPage() {
   const [debouncedQ, setDebouncedQ] = useState(q);
 
   useEffect(() => {
+    setRoom(null);
+    setRoomError('');
+    setIssues([]);
+    setAllRoomIssues([]);
     resetFilters();
   }, [id, resetFilters]);
 
@@ -158,7 +163,11 @@ export default function BoardPage() {
           : `/api/rooms/${id}/issues`;
 
         const data = await apiRequest(path, { signal });
-        setIssues(Array.isArray(data?.issues) ? data.issues : []);
+        const nextIssues = Array.isArray(data?.issues) ? data.issues : [];
+        setIssues(nextIssues);
+        if (!queryString) {
+          setAllRoomIssues(nextIssues);
+        }
         if (data?.roomStats) {
           setRoomStats(data.roomStats);
         }
@@ -207,6 +216,7 @@ export default function BoardPage() {
       });
       if (data?.issue) {
         setIssues((prev) => [data.issue, ...prev]);
+        setAllRoomIssues((prev) => [data.issue, ...prev]);
         setRoomStats((prev) => ({ ...prev, total: prev.total + 1 }));
       }
     } catch (err) {
@@ -292,6 +302,7 @@ export default function BoardPage() {
       });
       if (data?.issue) {
         setIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
+        setAllRoomIssues((prev) => prev.map((item) => (item.id === issue.id ? data.issue : item)));
         if (data.unblockedCount > 0) {
           showNotice(`Unblocked ${data.unblockedCount} waiting task(s)!`);
           fetchIssues({ silent: true });
@@ -702,6 +713,7 @@ export default function BoardPage() {
                   <QuickAddForm
                     tags={roomTags}
                     members={members}
+                    initialStatus={mobileCol}
                     onAdd={async (payload) => {
                       await handleQuickAdd(payload);
                       setMobileAddOpen(false);
@@ -735,7 +747,7 @@ export default function BoardPage() {
                   tags={roomTags}
                   members={members}
                   currentUserId={user?.id || ''}
-                  allIssues={issues}
+                  allIssues={allRoomIssues.length > 0 ? allRoomIssues : issues}
                   issues={issues.filter((item) => item.status === status)}
                   onQuickAdd={handleQuickAdd}
                   onMoveIssue={handleMoveIssue}

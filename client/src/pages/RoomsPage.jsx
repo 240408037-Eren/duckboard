@@ -329,7 +329,7 @@ export default function RoomsPage() {
                           )}
                           <span>
                             {room.deadline
-                              ? `Due ${new Date(room.deadline).toLocaleDateString()}`
+                              ? `Due ${new Date(room.deadline).toLocaleDateString('en-US')}`
                               : 'No deadline'}
                           </span>
                         </div>

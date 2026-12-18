@@ -23,7 +23,7 @@ function formatPreview(isoValue) {
   if (!isoValue) return 'No deadline set';
   const d = new Date(isoValue);
   if (Number.isNaN(d.getTime())) return 'No deadline set';
-  return `Ends ${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `Ends ${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export default function DeadlinePicker({ value, onChange }) {

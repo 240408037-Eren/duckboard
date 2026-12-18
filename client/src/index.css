@@ -1948,7 +1948,7 @@ textarea:focus {
 }
 
 .rooms-inline-join__input {
-  width: 150px;
+  width: 215px;
 }
 
 .rooms-create-sheet {
@@ -1967,6 +1967,7 @@ textarea:focus {
 .rooms-create-sheet__foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .template-grid {
@@ -2997,12 +2998,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   .mobile-quick-add-sheet {
     margin: 0;
   }
-}
-
-@media (max-width: 640px) {
-  .workspace-main {
-    padding: 12px;
-  }
 
   .filter-bar {
     position: relative;
@@ -3017,6 +3012,12 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     right: 0;
     width: auto;
     max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-main {
+    padding: 12px;
   }
 
   .quick-add__assign-wrap {

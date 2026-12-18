@@ -599,7 +599,7 @@ export default function IssueEditor({
                       <strong>{c.authorId?.name || 'Teammate'}</strong>
                       {c.createdAt && (
                         <span className="comment-card__time">
-                          {new Date(c.createdAt).toLocaleString([], {
+                          {new Date(c.createdAt).toLocaleString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             hour: '2-digit',
